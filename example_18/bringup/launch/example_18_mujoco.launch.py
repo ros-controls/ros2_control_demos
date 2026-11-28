@@ -18,6 +18,7 @@
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
+from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import Command, LaunchConfiguration, PathSubstitution
 
 from launch_ros.actions import Node
@@ -50,6 +51,12 @@ def generate_launch_description():
                 "headless",
                 default_value="false",
                 description="Run simulation without visualization window (use true for CI/headless)",
+            ),
+            DeclareLaunchArgument(
+                "use_executorch",
+                default_value="false",
+                description="Run the policy with ExecuTorch instead of ONNX Runtime "
+                "(needs example_18 built with executorch_vendor)",
             ),
             # Publishes TF from joint states; simulation model from MuJoCo
             Node(
@@ -109,6 +116,25 @@ def generate_launch_description():
                     / "open_duck_mini_controllers.yaml",
                 ],
                 output="both",
+                condition=UnlessCondition(LaunchConfiguration("use_executorch")),
+            ),
+            Node(
+                package="controller_manager",
+                executable="spawner",
+                name="spawn_onnx_policy_controller",
+                arguments=[
+                    "onnx_policy_controller",
+                    "--param-file",
+                    PathSubstitution(FindPackageShare("ros2_control_demo_example_18"))
+                    / "config"
+                    / "open_duck_mini_controllers.yaml",
+                    "--param-file",
+                    PathSubstitution(FindPackageShare("ros2_control_demo_example_18"))
+                    / "config"
+                    / "open_duck_mini_executorch.yaml",
+                ],
+                output="both",
+                condition=IfCondition(LaunchConfiguration("use_executorch")),
             ),
         ]
     )

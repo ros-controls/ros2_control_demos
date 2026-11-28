@@ -22,6 +22,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
 from launch_testing.actions import ReadyToTest
 
 import launch_testing
@@ -43,7 +44,10 @@ def generate_test_description():
                 "example_18_mujoco.launch.py",
             )
         ),
-        launch_arguments={"headless": "true"}.items(),
+        launch_arguments={
+            "headless": "true",
+            "use_executorch": LaunchConfiguration("use_executorch", default="false"),
+        }.items(),
     )
     return LaunchDescription([launch_include, ReadyToTest()])
 
@@ -73,6 +77,11 @@ class TestFixture(unittest.TestCase):
             "onnx_policy_controller",
         ]
         check_controllers_running(self.node, cnames)
+
+    def test_inference_backend(self, proc_output, test_args):
+        use_executorch = test_args.get("use_executorch", "false").lower() == "true"
+        backend = "executorch" if use_executorch else "onnxruntime"
+        proc_output.assertWaitFor(f"Model IO shapes ({backend})", timeout=10)
 
     def test_check_if_msgs_published(self):
         expected_joints = [
