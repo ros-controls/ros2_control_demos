@@ -16,6 +16,9 @@ on:
       - '**.py'
       - '**.yaml'
       - 'ros2_control_demos.humble.repos'
+      - '**.msg'
+      - '**.onnx'
+      - '**.json'
   push: *event
   schedule:
     # Run every morning to detect broken dependencies

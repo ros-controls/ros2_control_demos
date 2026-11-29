@@ -17,6 +17,9 @@ on:
       - '**.yaml'
       - 'ros2_control_demos-not-released.jazzy.repos'
       - '**.xml'
+      - '**.msg'
+      - '**.onnx'
+      - '**.json'
   push: *event
   schedule:
     # Run every morning to detect flakiness and broken dependencies
