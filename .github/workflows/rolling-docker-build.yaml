@@ -9,7 +9,7 @@ on:
       - '**.hpp'
       - '**.cpp'
       - Dockerfile/**
-      - '.github/workflows/rolling-docker-build.yml'
+      - '.github/workflows/rolling-docker-build.yaml'
       - '**/package.xml'
       - '**/CMakeLists.txt'
       - '**.xacro'
