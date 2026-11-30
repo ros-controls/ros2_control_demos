@@ -22,7 +22,7 @@ on:
   push: *event
   schedule:
     # Run every morning to detect broken dependencies
-    - cron: '40 1 * * MON-FRI'
+    - cron: '13 4 * * MON-FRI'
 
 
 concurrency:
