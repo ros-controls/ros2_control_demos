@@ -16,11 +16,21 @@ on:
       - '**.py'
       - '**.yaml'
       - 'ros2_control_demos.humble.repos'
+      - '**.msg'
+      - '**.onnx'
+      - '**.json'
   push: *event
   schedule:
     # Run every morning to detect broken dependencies
     - cron: '40 1 * * MON-FRI'
 
+
+concurrency:
+  # PR runs share a group per PR, so a new push cancels the superseded run.
+  # All other runs (push, schedule, manual) get a unique group: a group holds only one
+  # pending run, so sharing one would silently drop queued branch/scheduled runs.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   build:
