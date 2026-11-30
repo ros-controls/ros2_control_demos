@@ -22,7 +22,7 @@ on:
   push: *event
   schedule:
     # Run every morning to detect flakiness and broken dependencies
-    - cron: '33 1 * * MON-FRI'
+    - cron: '33 3 * * MON-FRI'
 
 concurrency:
   # PR runs share a group per PR, so a new push cancels the superseded run.
