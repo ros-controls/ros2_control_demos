@@ -17,12 +17,21 @@ on:
       - '**.yaml'
       - 'ros2_control_demos-not-released.rolling.repos'
       - 'ros2_control_demos-not-released.lyrical.repos'
-      - 'ros2_control_demos-not-released.kilted.repos'
       - '**.xml'
+      - '**.msg'
+      - '**.onnx'
+      - '**.json'
   push: *event
   schedule:
     # Run every morning to detect flakiness and broken dependencies
-    - cron: '03 1 * * MON-FRI'
+    - cron: '33 3 * * MON-FRI'
+
+concurrency:
+  # PR runs share a group per PR, so a new push cancels the superseded run.
+  # All other runs (push, schedule, manual) get a unique group: a group holds only one
+  # pending run, so sharing one would silently drop queued branch/scheduled runs.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   binary:
@@ -30,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ROS_DISTRO: [rolling, lyrical, kilted]
+        ROS_DISTRO: [rolling, lyrical]
         ROS_REPO: [main, testing]
         exclude:
           - ROS_DISTRO: rolling

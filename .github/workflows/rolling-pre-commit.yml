@@ -9,12 +9,19 @@ on:
     branches:
       - master
 
+concurrency:
+  # PR runs share a group per PR, so a new push cancels the superseded run.
+  # All other runs (push, schedule, manual) get a unique group: a group holds only one
+  # pending run, so sharing one would silently drop queued branch/scheduled runs.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   pre-commit:
     uses: ros-controls/ros2_control_ci/.github/workflows/reusable-pre-commit.yml@master
     strategy:
       fail-fast: false
       matrix:
-        ROS_DISTRO: [rolling, lyrical, kilted]
+        ROS_DISTRO: [rolling, lyrical]
     with:
       ros_distro: ${{ matrix.ROS_DISTRO }}
