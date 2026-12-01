@@ -14,6 +14,7 @@ on:
       - '**.xacro'
       - '**.py'
       - '**.yaml'
+      - '!.pre-commit-config.yaml'
       - 'ros2_control_demos.jazzy.repos'
       - '**.xml'
       - '**.msg'

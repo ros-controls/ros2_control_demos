@@ -15,6 +15,7 @@ on:
       - '**.xacro'
       - '**.py'
       - '**.yaml'
+      - '!.pre-commit-config.yaml'
       - 'ros2_control_demos.humble.repos'
       - '**.msg'
       - '**.onnx'
