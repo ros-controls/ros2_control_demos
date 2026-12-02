@@ -18,6 +18,8 @@ on:
       - '**/CMakeLists.txt'
       - 'ros2_control_demos.rolling.repos'
       - 'ros2_control_demos.lyrical.repos'
+      - '**.yaml'
+      - '!.pre-commit-config.yaml'
   push:
     branches:
       - master
