@@ -1,0 +1,16 @@
+r6bot_controller:
+  joints: {
+    type: string_array,
+    default_value: [],
+    description: "Names of the joints to control.",
+  }
+  command_interfaces: {
+    type: string_array,
+    default_value: [],
+    description: "Command interfaces claimed for each joint, e.g., ``position`` and ``velocity``.",
+  }
+  state_interfaces: {
+    type: string_array,
+    default_value: [],
+    description: "State interfaces claimed for each joint, e.g., ``position`` and ``velocity``.",
+  }

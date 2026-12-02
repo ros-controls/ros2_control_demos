@@ -18,6 +18,7 @@ set(REF_GEN_INCLUDE_DEPENDS
 set(CONTROLLER_INCLUDE_DEPENDS
   pluginlib
   controller_interface
+  generate_parameter_library
   realtime_tools
   trajectory_msgs
 )
@@ -52,6 +53,10 @@ target_link_libraries(send_trajectory PUBLIC
   rclcpp::rclcpp
 )
 
+generate_parameter_library(r6bot_controller_parameters
+  controller/r6bot_controller_parameters.yaml
+)
+
 add_library(
   ros2_control_demo_example_7
   SHARED
@@ -65,6 +70,7 @@ $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/controller/include>
 $<INSTALL_INTERFACE:include/ros2_control_demo_example_7>
 )
 target_link_libraries(ros2_control_demo_example_7 PUBLIC
+  r6bot_controller_parameters
   ${trajectory_msgs_TARGETS}
   controller_interface::controller_interface
   hardware_interface::hardware_interface
@@ -95,7 +101,7 @@ install(
     RUNTIME DESTINATION lib/ros2_control_demo_example_7
 )
 
-install(TARGETS ros2_control_demo_example_7
+install(TARGETS ros2_control_demo_example_7 r6bot_controller_parameters
   EXPORT export_ros2_control_demo_example_7
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib

@@ -20,6 +20,7 @@
   <depend>backward_ros</depend>
   <depend>control_msgs</depend>
   <depend>controller_interface</depend>
+  <depend>generate_parameter_library</depend>
   <depend>hardware_interface</depend>
   <depend>kdl_parser</depend>
   <depend>pluginlib</depend>
