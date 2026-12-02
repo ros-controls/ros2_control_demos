@@ -34,11 +34,11 @@ RobotController::RobotController() : controller_interface::ControllerInterface()
 controller_interface::CallbackReturn RobotController::on_init()
 {
   // should have error handling
-  joint_names_ = auto_declare<std::vector<std::string>>("joints", joint_names_);
-  command_interface_types_ =
-    auto_declare<std::vector<std::string>>("command_interfaces", command_interface_types_);
-  state_interface_types_ =
-    auto_declare<std::vector<std::string>>("state_interfaces", state_interface_types_);
+  joint_names_ = get_node()->declare_parameter<std::vector<std::string>>("joints", joint_names_);
+  command_interface_types_ = get_node()->declare_parameter<std::vector<std::string>>(
+    "command_interfaces", command_interface_types_);
+  state_interface_types_ = get_node()->declare_parameter<std::vector<std::string>>(
+    "state_interfaces", state_interface_types_);
 
   point_interp_.positions.assign(joint_names_.size(), 0);
   point_interp_.velocities.assign(joint_names_.size(), 0);
