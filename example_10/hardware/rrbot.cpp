@@ -141,7 +141,7 @@ std::vector<hardware_interface::StateInterface>
 RRBotSystemWithGPIOHardware::export_state_interfaces()
 {
   std::vector<hardware_interface::StateInterface> state_interfaces;
-  for (uint i = 0; i < info_.joints.size(); i++)
+  for (size_t i = 0; i < info_.joints.size(); i++)
   {
     state_interfaces.emplace_back(
       hardware_interface::StateInterface(
@@ -170,7 +170,7 @@ std::vector<hardware_interface::CommandInterface>
 RRBotSystemWithGPIOHardware::export_command_interfaces()
 {
   std::vector<hardware_interface::CommandInterface> command_interfaces;
-  for (uint i = 0; i < info_.joints.size(); i++)
+  for (size_t i = 0; i < info_.joints.size(); i++)
   {
     command_interfaces.emplace_back(
       hardware_interface::CommandInterface(
@@ -202,7 +202,7 @@ hardware_interface::CallbackReturn RRBotSystemWithGPIOHardware::on_activate(
   // END: This part here is for exemplary purposes - Please do not copy to your production code
 
   // command and state should be equal when starting
-  for (uint i = 0; i < hw_states_.size(); i++)
+  for (size_t i = 0; i < hw_states_.size(); i++)
   {
     hw_commands_[i] = hw_states_[i];
   }
@@ -229,7 +229,7 @@ hardware_interface::return_type RRBotSystemWithGPIOHardware::read(
   std::stringstream ss;
   ss << "Reading states:";
 
-  for (uint i = 0; i < hw_states_.size(); i++)
+  for (size_t i = 0; i < hw_states_.size(); i++)
   {
     // Simulate RRBot's movement
     hw_states_[i] = hw_states_[i] + (hw_commands_[i] - hw_states_[i]);
@@ -247,7 +247,7 @@ hardware_interface::return_type RRBotSystemWithGPIOHardware::read(
   std::minstd_rand random_generator_2(seed);
   hw_gpio_in_[2] = static_cast<float>(distribution(random_generator_2));
 
-  for (uint i = 0; i < hw_gpio_in_.size(); i++)
+  for (size_t i = 0; i < hw_gpio_in_.size(); i++)
   {
     ss << std::fixed << std::setprecision(2) << std::endl
        << "\t" << hw_gpio_in_[i] << " from GPIO input '" << static_cast<int>(i) << "'";
@@ -265,7 +265,7 @@ hardware_interface::return_type RRBotSystemWithGPIOHardware::write(
   std::stringstream ss;
   ss << "Writing commands:";
 
-  for (uint i = 0; i < hw_gpio_out_.size(); i++)
+  for (size_t i = 0; i < hw_gpio_out_.size(); i++)
   {
     ss << std::fixed << std::setprecision(2) << std::endl
        << "\t" << hw_gpio_out_[i] << " for GPIO output '" << static_cast<int>(i) << "'";
