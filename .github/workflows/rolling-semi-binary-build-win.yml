@@ -1,0 +1,52 @@
+name: Rolling Windows Semi-Binary Build
+# description: 'Build & test all dependencies from semi-binary packages.'
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - master
+      - '*feature*'
+      - '*feature/**'
+    paths: &paths
+      - '**.hpp'
+      - '**.h'
+      - '**.cpp'
+      - '**.py'
+      - '.github/workflows/rolling-semi-binary-build-win.yml'
+      - '**/package.xml'
+      - '**/CMakeLists.txt'
+      - 'ros2_control_demos.rolling.repos'
+      - 'ros2_control_demos.lyrical.repos'
+      - '**.yaml'
+      - '!.pre-commit-config.yaml'
+  push:
+    branches:
+      - master
+    paths: *paths
+
+concurrency:
+  # PR runs share a group per PR, so a new push cancels the superseded run.
+  # All other runs (push, schedule, manual) get a unique group: a group holds only one
+  # pending run, so sharing one would silently drop queued branch/scheduled runs.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  binary-windows:
+    uses: ros-controls/ros2_control_ci/.github/workflows/reusable-ros-tooling-win-build.yml@master
+    with:
+      ros_distro: rolling
+      upstream_workspace: ros2_control_demos.rolling.repos
+      # mujoco (example_18) is not available on Windows, gz_ros2_control (ign_ros2_control on humble,
+      # example_9) is not built here, example_14 uses POSIX sockets, ros2_control_demos depends on all
+      skip_packages_regex: '^mujoco.*$|^gz_ros2_control.*$|^ign_ros2_control.*$|^ros2_control_demo_example_9$|^ros2_control_demo_example_14$|^ros2_control_demo_example_18$|^ros2_control_demos$'
+
+  binary-windows-lyrical:
+    uses: ros-controls/ros2_control_ci/.github/workflows/reusable-ros-tooling-win-build.yml@master
+    with:
+      ros_distro: lyrical
+      upstream_workspace: ros2_control_demos.lyrical.repos
+      # mujoco (example_18) is not available on Windows, gz_ros2_control (ign_ros2_control on humble,
+      # example_9) is not built here, example_14 uses POSIX sockets, ros2_control_demos depends on all
+      skip_packages_regex: '^mujoco.*$|^gz_ros2_control.*$|^ign_ros2_control.*$|^ros2_control_demo_example_9$|^ros2_control_demo_example_14$|^ros2_control_demo_example_18$|^ros2_control_demos$'
