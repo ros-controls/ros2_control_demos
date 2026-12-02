@@ -63,7 +63,7 @@ ExternalRRBotForceTorqueSensorHardware::export_state_interfaces()
   std::vector<hardware_interface::StateInterface> state_interfaces;
 
   // export sensor state interface
-  for (uint i = 0; i < info_.sensors[0].state_interfaces.size(); i++)
+  for (size_t i = 0; i < info_.sensors[0].state_interfaces.size(); i++)
   {
     state_interfaces.emplace_back(
       hardware_interface::StateInterface(
@@ -116,7 +116,7 @@ hardware_interface::return_type ExternalRRBotForceTorqueSensorHardware::read(
   std::stringstream ss;
   ss << "Reading states:";
 
-  for (uint i = 0; i < hw_sensor_states_.size(); i++)
+  for (size_t i = 0; i < hw_sensor_states_.size(); i++)
   {
     // Simulate RRBot's sensor data
     unsigned int seed = time(NULL) + i;

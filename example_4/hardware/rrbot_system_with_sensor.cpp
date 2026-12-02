@@ -111,7 +111,7 @@ hardware_interface::CallbackReturn RRBotSystemWithSensorHardware::on_configure(
   // END: This part here is for exemplary purposes - Please do not copy to your production code
 
   // reset values always when configuring hardware
-  for (uint i = 0; i < hw_joint_states_.size(); i++)
+  for (size_t i = 0; i < hw_joint_states_.size(); i++)
   {
     hw_joint_states_[i] = 0;
     hw_joint_commands_[i] = 0;
@@ -126,7 +126,7 @@ std::vector<hardware_interface::StateInterface>
 RRBotSystemWithSensorHardware::export_state_interfaces()
 {
   std::vector<hardware_interface::StateInterface> state_interfaces;
-  for (uint i = 0; i < info_.joints.size(); i++)
+  for (size_t i = 0; i < info_.joints.size(); i++)
   {
     state_interfaces.emplace_back(
       hardware_interface::StateInterface(
@@ -134,7 +134,7 @@ RRBotSystemWithSensorHardware::export_state_interfaces()
   }
 
   // export sensor state interface
-  for (uint i = 0; i < info_.sensors[0].state_interfaces.size(); i++)
+  for (size_t i = 0; i < info_.sensors[0].state_interfaces.size(); i++)
   {
     state_interfaces.emplace_back(
       hardware_interface::StateInterface(
@@ -148,7 +148,7 @@ std::vector<hardware_interface::CommandInterface>
 RRBotSystemWithSensorHardware::export_command_interfaces()
 {
   std::vector<hardware_interface::CommandInterface> command_interfaces;
-  for (uint i = 0; i < info_.joints.size(); i++)
+  for (size_t i = 0; i < info_.joints.size(); i++)
   {
     command_interfaces.emplace_back(
       hardware_interface::CommandInterface(
@@ -172,7 +172,7 @@ hardware_interface::CallbackReturn RRBotSystemWithSensorHardware::on_activate(
   // END: This part here is for exemplary purposes - Please do not copy to your production code
 
   // command and state should be equal when starting
-  for (uint i = 0; i < hw_joint_states_.size(); i++)
+  for (size_t i = 0; i < hw_joint_states_.size(); i++)
   {
     hw_joint_commands_[i] = hw_joint_states_[i];
   }
@@ -213,7 +213,7 @@ hardware_interface::return_type RRBotSystemWithSensorHardware::read(
   std::stringstream ss;
   ss << "Reading states from joints:";
 
-  for (uint i = 0; i < hw_joint_states_.size(); i++)
+  for (size_t i = 0; i < hw_joint_states_.size(); i++)
   {
     // Simulate RRBot's movement
     hw_joint_states_[i] += (hw_joint_commands_[i] - hw_joint_states_[i]) / hw_slowdown_;
@@ -225,7 +225,7 @@ hardware_interface::return_type RRBotSystemWithSensorHardware::read(
 
   ss.str("");
   ss << "Reading states from sensors:";
-  for (uint i = 0; i < hw_sensor_states_.size(); i++)
+  for (size_t i = 0; i < hw_sensor_states_.size(); i++)
   {
     // Simulate RRBot's sensor data
     unsigned int seed = time(NULL) + i;
@@ -250,7 +250,7 @@ hardware_interface::return_type ros2_control_demo_example_4::RRBotSystemWithSens
   std::stringstream ss;
   ss << "Writing commands:";
 
-  for (uint i = 0; i < hw_joint_commands_.size(); i++)
+  for (size_t i = 0; i < hw_joint_commands_.size(); i++)
   {
     // Simulate sending commands to the hardware
     ss << std::fixed << std::setprecision(2) << std::endl
