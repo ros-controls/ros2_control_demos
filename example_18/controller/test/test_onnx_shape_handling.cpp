@@ -20,9 +20,9 @@
 #include <string>
 #include <vector>
 
-#include "onnx_policy_controller/onnx_policy_controller.hpp"
+#include "onnx_policy_controller/onnx_policy.hpp"
 
-using onnx_policy_controller::OnnxPolicyController;
+using onnx_policy_controller::OnnxPolicy;
 
 class TestOnnxShapeHandling : public ::testing::Test
 {
@@ -33,7 +33,7 @@ protected:
 // Test format_shape_string with various shapes
 TEST_F(TestOnnxShapeHandling, FormatShapeString)
 {
-  const auto format_shape_string = &OnnxPolicyController::format_shape_string;
+  const auto format_shape_string = &OnnxPolicy::format_shape_string;
   EXPECT_EQ(format_shape_string({1, 46}), "[1, 46]");
   EXPECT_EQ(format_shape_string({-1, 46}), "[dynamic, 46]");
   EXPECT_EQ(format_shape_string({46}), "[46]");
@@ -44,7 +44,7 @@ TEST_F(TestOnnxShapeHandling, FormatShapeString)
 // Test resolve_dynamic_shape with various model shapes
 TEST_F(TestOnnxShapeHandling, ResolveDynamicShape)
 {
-  const auto resolve_dynamic_shape = &OnnxPolicyController::resolve_input_shape;
+  const auto resolve_dynamic_shape = &OnnxPolicy::resolve_input_shape;
   size_t actual_size = 46;
 
   // Static shape (no changes)

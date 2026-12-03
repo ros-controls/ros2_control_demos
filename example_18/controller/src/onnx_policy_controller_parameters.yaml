@@ -9,9 +9,18 @@ onnx_policy_controller:
   }
   model_path: {
     type: string,
-    description: "Path to the ML model file (e.g., ONNX model)",
+    description: "Path to the ML model file (.onnx for onnxruntime, .pte for executorch)",
     validation: {
       not_empty<>: []
+    },
+    read_only: true
+  }
+  inference_backend: {
+    type: string,
+    default_value: "onnxruntime",
+    description: "How the model is run: onnxruntime for an ONNX model, executorch for an ExecuTorch program (needs example_18 built with executorch_vendor)",
+    validation: {
+      one_of<>: [["onnxruntime", "executorch"]]
     },
     read_only: true
   }
