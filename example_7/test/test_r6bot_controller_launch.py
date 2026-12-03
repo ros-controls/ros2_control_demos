@@ -113,8 +113,12 @@ class TestFixture(unittest.TestCase):
             "send_trajectory.launch.py",
         ]
         subprocess.Popen(command)  # the process won't finish
-        time.sleep(1)
+        # poll instead of a fixed sleep: the launch can take several seconds on slow CI runners
+        start = time.time()
         pubs = self.node.get_publishers_info_by_topic(topic)
+        while not pubs and time.time() - start < 10.0:
+            time.sleep(0.1)
+            pubs = self.node.get_publishers_info_by_topic(topic)
         assert len(pubs) > 0, f"No publisher for topic '{topic}' not found!"
 
         # message will be published only once, so WaitForTopics is not suitable here.
