@@ -47,6 +47,7 @@ from controller_manager.test_utils import (
     check_if_js_published,
     check_node_running,
 )
+from controller_manager_msgs.srv import ListControllers
 import rclpy
 
 
@@ -90,6 +91,17 @@ class TestFixture(unittest.TestCase):
         check_if_js_published(
             "/joint_states", ["joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_6"]
         )
+
+    def test_claimed_interfaces(self):
+        # joints and command_interfaces come from the controller's parameters
+        check_controllers_running(self.node, ["r6bot_controller"])
+        client = self.node.create_client(ListControllers, "/controller_manager/list_controllers")
+        assert client.wait_for_service(timeout_sec=10.0)
+        future = client.call_async(ListControllers.Request())
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=10.0)
+        controller = next(c for c in future.result().controller if c.name == "r6bot_controller")
+        expected = [f"joint_{i}/{itf}" for i in range(1, 7) for itf in ("position", "velocity")]
+        assert sorted(controller.claimed_interfaces) == sorted(expected)
 
     def test_check_if_trajectory_processed(self, proc_info, proc_output):
 

@@ -365,7 +365,7 @@ The ``on_cleanup`` and ``on_shutdown`` methods are called when the controller's 
   // ...
   }
 
-The ``on_init`` method is called immediately after the controller plugin is dynamically loaded. The method is called only once during the lifetime for the controller, hence memory that exists for the lifetime of the controller should be allocated. Additionally, the parameter values for ``joints``, ``command_interfaces`` and ``state_interfaces`` should be declared and accessed. Those parameter values are required for the next two methods.
+The ``on_init`` method is called immediately after the controller plugin is dynamically loaded. The method is called only once during the lifetime for the controller, hence memory that exists for the lifetime of the controller should be allocated. Additionally, the parameter values for ``joints``, ``command_interfaces`` and ``state_interfaces`` should be declared and accessed. Those parameter values are required for the next two methods. The example declares them with `generate_parameter_library <https://github.com/ros-tooling/generate_parameter_library>`__ from ``controller/r6bot_controller_parameters.yaml``, which also documents them and makes ``ros2 param describe`` show their descriptions.
 
 .. code-block:: c++
 
