@@ -11,43 +11,6 @@ For *example_12*, we will use RRBot, or ''Revolute-Revolute Manipulator Robot'',
 
 For *example_12*, a simple chainable ros2_controller has been implemented that takes a vector of interfaces as an input and simple forwards them without any changes. Such a controller is simple known as a ``passthrough_controller``.
 
-The example also shows how controllers are inserted into a chain without changing the controllers using it, by remapping the interfaces they claim with the ``remap.command_interfaces`` and ``remap.state_interfaces`` parameters:
-
-* In the command path, the ``setpoint_characteristic`` controller sits between the ``passthrough_controller`` instances and the hardware.
-  It maps every reference through a piecewise-linear characteristic, e.g. from calibration measurements, before writing it to the hardware.
-  Here, it has a deadband of +-0.2 around zero and a different gain for each direction.
-  ``joint1_position_controller`` still requests ``joint1/position``, but claims ``setpoint_characteristic/joint1/position``:
-
-  .. code-block:: yaml
-
-    joint1_position_controller:
-      ros__parameters:
-        type: passthrough_controller/PassthroughController
-        interfaces: ["joint1/position"]
-        remap:
-          command_interfaces: ["joint1/position:=setpoint_characteristic/joint1/position"]
-
-* In the state path, the ``state_filter`` controller (a ``chained_filter_controller`` from ros2_controllers with a mean filter) stands in for a sensor fusion.
-  It exports the filtered states as ``state_filter/joint1/position`` and ``state_filter/joint2/position``.
-  The ``joint_state_broadcaster`` requests ``joint1/position`` and ``joint2/position``, but claims the filtered state interfaces, and still publishes them as ``joint1`` and ``joint2``:
-
-  .. code-block:: yaml
-
-    joint_state_broadcaster:
-      ros__parameters:
-        joints: ["joint1", "joint2"]
-        interfaces: ["position"]
-        remap:
-          state_interfaces:
-            - joint1/position:=state_filter/joint1/position
-            - joint2/position:=state_filter/joint2/position
-
-The complete controller chain, as shown by ``ros2 control view_controller_chains``:
-
-.. image:: controller_chain.png
-  :width: 100%
-  :alt: Controller chain of example 12
-
 .. include:: ../../doc/run_from_docker.rst
 
 Tutorial steps
@@ -182,7 +145,48 @@ Tutorial steps
 
    At this stage the reference interfaces of all the controllers are listed under ``command_interfaces`` should be ``available`` and ``claimed`` when ``ros2 control list_hardware_interfaces`` command is executed.  Marker ``[claimed]`` by command interfaces means that a controller has access to command *RRBot*.
 
-8. If you get output from above you can send commands to *Forward Command Controller*:
+8. Inspect the complete controller chain with
+
+   .. code-block:: shell
+
+    ros2 control view_controller_chains
+
+   .. image:: controller_chain.png
+     :width: 100%
+     :alt: Controller chain of example 12
+
+   The chain shows how controllers are inserted into a chain without changing the controllers using it, by remapping the interfaces they claim with the ``remap.command_interfaces`` and ``remap.state_interfaces`` parameters:
+
+   * In the command path, the ``setpoint_characteristic`` controller sits between the ``passthrough_controller`` instances and the hardware.
+     It maps every reference through a piecewise-linear characteristic, e.g. from calibration measurements, before writing it to the hardware.
+     Here, it has a deadband of +-0.2 around zero and a different gain for each direction.
+     ``joint1_position_controller`` still requests ``joint1/position``, but claims ``setpoint_characteristic/joint1/position``:
+
+     .. code-block:: yaml
+
+       joint1_position_controller:
+         ros__parameters:
+           type: passthrough_controller/PassthroughController
+           interfaces: ["joint1/position"]
+           remap:
+             command_interfaces: ["joint1/position:=setpoint_characteristic/joint1/position"]
+
+   * In the state path, the ``state_filter`` controller (a ``chained_filter_controller`` from ros2_controllers with a mean filter) stands in for a sensor fusion.
+     It exports the filtered states as ``state_filter/joint1/position`` and ``state_filter/joint2/position``.
+     The ``joint_state_broadcaster`` requests ``joint1/position`` and ``joint2/position``, but claims the filtered state interfaces, and still publishes them as ``joint1`` and ``joint2``:
+
+     .. code-block:: yaml
+
+       joint_state_broadcaster:
+         ros__parameters:
+           joints: ["joint1", "joint2"]
+           interfaces: ["position"]
+           remap:
+             state_interfaces:
+               - joint1/position:=state_filter/joint1/position
+               - joint2/position:=state_filter/joint2/position
+
+9. If you get output from above you can send commands to *Forward Command Controller*:
 
    .. code-block:: shell
 
