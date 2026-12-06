@@ -56,9 +56,13 @@ pluginlib_export_plugin_description_file(hardware_interface ros2_control_demo_ex
 generate_parameter_library(passthrough_controller_parameters
   controllers/src/passthrough_controller_parameters.yaml
 )
+generate_parameter_library(setpoint_characteristic_controller_parameters
+  controllers/src/setpoint_characteristic_controller_parameters.yaml
+)
 
 add_library(passthrough_controller SHARED
   controllers/src/passthrough_controller.cpp
+  controllers/src/setpoint_characteristic_controller.cpp
 )
 target_include_directories(passthrough_controller PUBLIC
 $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/controllers/include>
@@ -66,6 +70,7 @@ $<INSTALL_INTERFACE:include/passthrough_controller>
 )
 target_link_libraries(passthrough_controller PUBLIC
   passthrough_controller_parameters
+  setpoint_characteristic_controller_parameters
   ${std_msgs_TARGETS}
   controller_interface::controller_interface
   pluginlib::pluginlib
@@ -104,6 +109,7 @@ install(
 install(TARGETS
     passthrough_controller
     passthrough_controller_parameters
+    setpoint_characteristic_controller_parameters
   EXPORT export_passthrough_controller
   RUNTIME DESTINATION bin
   ARCHIVE DESTINATION lib
