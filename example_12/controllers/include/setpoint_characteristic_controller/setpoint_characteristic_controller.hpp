@@ -16,6 +16,7 @@
 #define SETPOINT_CHARACTERISTIC_CONTROLLER__SETPOINT_CHARACTERISTIC_CONTROLLER_HPP_
 
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "passthrough_controller/passthrough_controller.hpp"
@@ -34,6 +35,15 @@ namespace setpoint_characteristic_controller
  * last output value.
  */
 double interpolate(double x, const std::vector<double> & input, const std::vector<double> & output);
+
+/**
+ * Check that @p input and @p output describe a valid characteristic for interpolate(): same size,
+ * only finite values, and @p input strictly increasing.
+ *
+ * @return An empty string if valid, else a description of the error.
+ */
+std::string validate_characteristic(
+  const std::vector<double> & input, const std::vector<double> & output);
 
 /**
  * Chainable controller like PassthroughController, but it maps each reference through a nonlinear

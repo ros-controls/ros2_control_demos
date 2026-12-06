@@ -20,6 +20,7 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "pluginlib/class_list_macros.hpp"
@@ -42,6 +43,28 @@ double interpolate(double x, const std::vector<double> & input, const std::vecto
   const auto i = static_cast<size_t>(std::distance(input.begin(), upper));
   const double ratio = (x - input[i - 1]) / (input[i] - input[i - 1]);
   return output[i - 1] + ratio * (output[i] - output[i - 1]);
+}
+
+std::string validate_characteristic(
+  const std::vector<double> & input, const std::vector<double> & output)
+{
+  if (input.size() != output.size())
+  {
+    return "'characteristic.input' and 'characteristic.output' differ in size";
+  }
+  const auto is_finite = [](double v) { return std::isfinite(v); };
+  // checked first, as NaN compares false and would pass the increasing check below
+  if (
+    !std::all_of(input.begin(), input.end(), is_finite) ||
+    !std::all_of(output.begin(), output.end(), is_finite))
+  {
+    return "'characteristic.input' and 'characteristic.output' must be finite";
+  }
+  if (std::adjacent_find(input.begin(), input.end(), std::greater_equal<double>()) != input.end())
+  {
+    return "'characteristic.input' must be strictly increasing";
+  }
+  return "";
 }
 
 controller_interface::CallbackReturn SetpointCharacteristicController::on_init()
@@ -67,17 +90,11 @@ controller_interface::CallbackReturn SetpointCharacteristicController::on_config
   const rclcpp_lifecycle::State & previous_state)
 {
   characteristic_params_ = characteristic_param_listener_->get_params();
-  const auto & input = characteristic_params_.characteristic.input;
-  if (input.size() != characteristic_params_.characteristic.output.size())
+  const auto error = validate_characteristic(
+    characteristic_params_.characteristic.input, characteristic_params_.characteristic.output);
+  if (!error.empty())
   {
-    RCLCPP_ERROR(
-      get_node()->get_logger(),
-      "'characteristic.input' and 'characteristic.output' differ in size");
-    return controller_interface::CallbackReturn::ERROR;
-  }
-  if (std::adjacent_find(input.begin(), input.end(), std::greater_equal<double>()) != input.end())
-  {
-    RCLCPP_ERROR(get_node()->get_logger(), "'characteristic.input' must be strictly increasing");
+    RCLCPP_ERROR(get_node()->get_logger(), "%s", error.c_str());
     return controller_interface::CallbackReturn::ERROR;
   }
   return PassthroughController::on_configure(previous_state);

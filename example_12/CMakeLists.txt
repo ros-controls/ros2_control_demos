@@ -120,6 +120,10 @@ if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(example_12_urdf_xacro test/test_urdf_xacro.py)
 
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_setpoint_characteristic controllers/test/test_setpoint_characteristic.cpp)
+  target_link_libraries(test_setpoint_characteristic passthrough_controller)
+
   # Integration (launch) tests
   find_package(ament_cmake_ros REQUIRED)
   find_package(launch_testing_ament_cmake REQUIRED)
