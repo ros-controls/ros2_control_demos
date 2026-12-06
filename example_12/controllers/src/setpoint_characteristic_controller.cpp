@@ -48,6 +48,10 @@ double interpolate(double x, const std::vector<double> & input, const std::vecto
 std::string validate_characteristic(
   const std::vector<double> & input, const std::vector<double> & output)
 {
+  if (input.size() < 2)
+  {
+    return "'characteristic.input' needs at least two breakpoints";
+  }
   if (input.size() != output.size())
   {
     return "'characteristic.input' and 'characteristic.output' differ in size";

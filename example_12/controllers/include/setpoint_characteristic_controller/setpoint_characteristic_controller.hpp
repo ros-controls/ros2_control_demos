@@ -37,8 +37,8 @@ namespace setpoint_characteristic_controller
 double interpolate(double x, const std::vector<double> & input, const std::vector<double> & output);
 
 /**
- * Check that @p input and @p output describe a valid characteristic for interpolate(): same size,
- * only finite values, and @p input strictly increasing.
+ * Check that @p input and @p output describe a valid characteristic for interpolate(): at least
+ * two breakpoints, same size, only finite values, and @p input strictly increasing.
  *
  * @return An empty string if valid, else a description of the error.
  */

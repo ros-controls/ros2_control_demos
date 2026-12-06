@@ -40,8 +40,11 @@ TEST(SetpointCharacteristic, valid_characteristic)
   EXPECT_EQ(validate_characteristic({-1.0, 0.0, 1.0}, {-2.0, 0.0, 2.0}), "");
 }
 
-TEST(SetpointCharacteristic, rejects_size_mismatch_and_not_increasing_input)
+TEST(SetpointCharacteristic, rejects_invalid_sizes_and_not_increasing_input)
 {
+  // interpolate() needs at least two breakpoints
+  EXPECT_NE(validate_characteristic({}, {}), "");
+  EXPECT_NE(validate_characteristic({1.0}, {2.0}), "");
   EXPECT_NE(validate_characteristic({-1.0, 0.0, 1.0}, {-2.0, 2.0}), "");
   EXPECT_NE(validate_characteristic({-1.0, 0.0, 0.0}, {-2.0, 0.0, 2.0}), "");
 }
