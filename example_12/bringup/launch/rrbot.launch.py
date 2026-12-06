@@ -80,7 +80,9 @@ def generate_launch_description():
                 executable="spawner",
                 name="controller_spawner",
                 arguments=[
+                    "state_filter",
                     "joint_state_broadcaster",
+                    "setpoint_characteristic",
                     "joint1_position_controller",
                     "joint2_position_controller",
                     "--param-file",
