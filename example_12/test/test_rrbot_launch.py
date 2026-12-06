@@ -41,6 +41,7 @@ from launch_testing.actions import ReadyToTest
 
 import launch_testing.markers
 import rclpy
+from controller_manager import list_controllers
 from controller_manager.test_utils import (
     check_controllers_running,
     check_if_js_published,
@@ -89,6 +90,7 @@ class TestFixture(unittest.TestCase):
         cnames = [
             "joint1_position_controller",
             "joint2_position_controller",
+            "state_filter",
             "joint_state_broadcaster",
         ]
 
@@ -103,6 +105,16 @@ class TestFixture(unittest.TestCase):
 
     def test_check_if_msgs_published(self):
         check_if_js_published("/joint_states", ["joint1", "joint2"])
+
+    def test_joint_state_broadcaster_remapped_to_state_filter(self):
+        check_controllers_running(self.node, ["state_filter", "joint_state_broadcaster"])
+        controllers = list_controllers(self.node, "controller_manager", 5.0).controller
+        jsb = next(c for c in controllers if c.name == "joint_state_broadcaster")
+        # requested joint1/position and joint2/position, claimed the filtered interfaces
+        self.assertEqual(
+            sorted(jsb.required_state_interfaces),
+            ["state_filter/joint1/position", "state_filter/joint2/position"],
+        )
 
 
 # This is our second test fixture. Each method is a test case.
@@ -139,6 +151,7 @@ class TestFixtureChained(unittest.TestCase):
         cnames = [
             "joint1_position_controller",
             "joint2_position_controller",
+            "state_filter",
             "joint_state_broadcaster",
             "position_controller",
             "forward_position_controller",
