@@ -30,16 +30,31 @@ joint_state_broadcaster:
         - joint2/position:=state_filter/joint2/position
 
 
+# Setpoint characteristic in front of the hardware, e.g. from calibration measurements:
+# a deadband of +-0.2 around zero and a different gain for each direction
+setpoint_characteristic:
+  ros__parameters:
+    type: setpoint_characteristic_controller/SetpointCharacteristicController
+    interfaces: ["joint1/position", "joint2/position"]
+    characteristic:
+      input: [-3.2, -1.0, -0.2, 0.2, 1.0, 3.2]
+      output: [-3.0, -0.9, 0.0, 0.0, 1.1, 3.4]
+
 # First-level controllers
+# Request joint<i>/position, but claim the reference interfaces of setpoint_characteristic
 joint1_position_controller:
   ros__parameters:
     type: passthrough_controller/PassthroughController
     interfaces: ["joint1/position"]
+    remap:
+      command_interfaces: ["joint1/position:=setpoint_characteristic/joint1/position"]
 
 joint2_position_controller:
   ros__parameters:
     type: passthrough_controller/PassthroughController
     interfaces: ["joint2/position"]
+    remap:
+      command_interfaces: ["joint2/position:=setpoint_characteristic/joint2/position"]
 
 # Second-level controller
 position_controller:

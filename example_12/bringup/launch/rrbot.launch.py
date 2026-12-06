@@ -82,6 +82,7 @@ def generate_launch_description():
                 arguments=[
                     "state_filter",
                     "joint_state_broadcaster",
+                    "setpoint_characteristic",
                     "joint1_position_controller",
                     "joint2_position_controller",
                     "--param-file",
