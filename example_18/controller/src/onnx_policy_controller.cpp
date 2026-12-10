@@ -832,7 +832,7 @@ void OnnxPolicyController::validate_model_structure(size_t num_inputs, size_t nu
     }
     else if (dim > 0)
     {
-      model_input_size *= dim;
+      model_input_size *= static_cast<size_t>(dim);
     }
   }
 
