@@ -20,6 +20,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <vector>
@@ -94,7 +95,7 @@ protected:
       (home_keyframe_id >= 0) ? home_keyframe_id : 0;  // Use "home" or first keyframe
 
     // Store default actuator positions for stability test
-    default_actuator_.resize(model_->nu, 0.0);
+    default_actuator_.resize(static_cast<size_t>(model_->nu), 0.0);
 
     if (model_->nkey > 0 && keyframe_id < model_->nkey)
     {
