@@ -95,7 +95,8 @@ class TestFixture(unittest.TestCase):
             "rrbot_with_sensor_joint_state_broadcaster",
             "rrbot_with_sensor_fts_broadcaster",
         ]
-        check_controllers_running(self.node, cnames, "", "active")
+        # the four spawners finish one after another, which can take more than the default 10 s on slow CI runners
+        check_controllers_running(self.node, cnames, "", "active", timeout=30.0)
         cnames = [
             "rrbot_with_sensor_position_controller",
             "threedofbot_joint_state_broadcaster",
