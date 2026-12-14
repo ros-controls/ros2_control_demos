@@ -220,11 +220,9 @@ TEST(OnnxPolicyControllerExecuTorch, MatchesOnnxRuntime)
 TEST(OnnxPolicyControllerExecuTorch, BackendParameterSelectsTheBackend)
 {
   EXPECT_NE(configure_state("onnxruntime", PTE_MODEL_PATH), State::PRIMARY_STATE_INACTIVE);
+  EXPECT_NE(configure_state("executorch", ONNX_MODEL_PATH), State::PRIMARY_STATE_INACTIVE);
 #ifdef EXAMPLE_18_WITH_EXECUTORCH
   EXPECT_EQ(configure_state("executorch", PTE_MODEL_PATH), State::PRIMARY_STATE_INACTIVE);
-  EXPECT_NE(configure_state("executorch", ONNX_MODEL_PATH), State::PRIMARY_STATE_INACTIVE);
-#else
-  EXPECT_NE(configure_state("executorch", PTE_MODEL_PATH), State::PRIMARY_STATE_INACTIVE);
 #endif
 }
 
