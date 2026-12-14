@@ -26,7 +26,11 @@
 #endif
 #include "controller_interface/controller_interface.hpp"
 
+#include "onnx_policy_controller/onnx_policy.hpp"
 #include "onnx_policy_controller/onnx_policy_controller.hpp"
+#ifdef EXAMPLE_18_WITH_EXECUTORCH
+#include "onnx_policy_controller/executorch_policy.hpp"
+#endif
 
 namespace onnx_policy_controller
 {
@@ -41,6 +45,21 @@ namespace
 constexpr int LOG_INTERVAL_CONTROL = 50;     // ~1 second at 50Hz
 constexpr int LOG_INTERVAL_CLIP = 25;        // Every 25 updates
 constexpr int LOG_INTERVAL_CMD_WRITE = 250;  // Less frequent
+
+std::unique_ptr<Policy> make_policy(const std::string & inference_backend)
+{
+  if (inference_backend == "executorch")
+  {
+#ifdef EXAMPLE_18_WITH_EXECUTORCH
+    return std::make_unique<ExecuTorchPolicy>();
+#else
+    throw std::runtime_error(
+      "example_18 was built without ExecuTorch. Build and source executorch_vendor, then build "
+      "example_18 again with --cmake-clean-cache.");
+#endif
+  }
+  return std::make_unique<OnnxPolicy>();
+}
 }  // anonymous namespace
 
 CallbackReturn OnnxPolicyController::on_init()
@@ -413,7 +432,7 @@ return_type OnnxPolicyController::update(
   {
     if (stabilization_steps_ == static_cast<size_t>(stabilization_delay_))
     {
-      RCLCPP_DEBUG(get_node()->get_logger(), "ONNX active (blend-in: %d steps)", blend_in_steps_);
+      RCLCPP_DEBUG(get_node()->get_logger(), "Policy active (blend-in: %d steps)", blend_in_steps_);
       onnx_active_steps_ = 0;
     }
 
@@ -617,56 +636,17 @@ bool OnnxPolicyController::load_model(const std::string & model_path)
 {
   try
   {
-    onnx_env_ = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_WARNING, "LocomotionController");
-    onnx_memory_info_ = std::make_unique<Ort::MemoryInfo>(
-      Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault));
-    Ort::SessionOptions session_options;
-    session_options.SetIntraOpNumThreads(1);
-    session_options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_BASIC);
-    onnx_session_ = std::make_unique<Ort::Session>(*onnx_env_, model_path.c_str(), session_options);
-    Ort::AllocatorWithDefaultOptions allocator;
-    size_t num_inputs = onnx_session_->GetInputCount();
-    size_t num_outputs = onnx_session_->GetOutputCount();
-    input_names_.clear();
-    for (size_t i = 0; i < num_inputs; ++i)
-    {
-      auto input_name = onnx_session_->GetInputNameAllocated(i, allocator);
-      input_names_.push_back(std::string(input_name.get()));
-      if (i == 0)
-      {
-        auto input_type_info = onnx_session_->GetInputTypeInfo(i);
-        auto input_tensor_info = input_type_info.GetTensorTypeAndShapeInfo();
-        input_shape_ = input_tensor_info.GetShape();
-      }
-    }
-    output_names_.clear();
-    for (size_t i = 0; i < num_outputs; ++i)
-    {
-      auto output_name = onnx_session_->GetOutputNameAllocated(i, allocator);
-      output_names_.push_back(std::string(output_name.get()));
-      if (i == 0)
-      {
-        auto output_type_info = onnx_session_->GetOutputTypeInfo(i);
-        auto output_tensor_info = output_type_info.GetTensorTypeAndShapeInfo();
-        output_shape_ = output_tensor_info.GetShape();
-      }
-    }
+    policy_ = make_policy(params_.inference_backend);
+    policy_->load(model_path);
+    input_shape_ = policy_->input_shape();
+    output_shape_ = policy_->output_shape();
 
     RCLCPP_INFO(
-      get_node()->get_logger(), "ONNX IO shapes (from model metadata): input=%s output=%s",
-      format_shape_string(input_shape_).c_str(), format_shape_string(output_shape_).c_str());
+      get_node()->get_logger(), "Model IO shapes (%s): input=%s output=%s",
+      params_.inference_backend.c_str(), OnnxPolicy::format_shape_string(input_shape_).c_str(),
+      OnnxPolicy::format_shape_string(output_shape_).c_str());
 
-    validate_model_structure(num_inputs, num_outputs);
-    input_name_ptrs_.clear();
-    for (const auto & name : input_names_)
-    {
-      input_name_ptrs_.push_back(name.c_str());
-    }
-    output_name_ptrs_.clear();
-    for (const auto & name : output_names_)
-    {
-      output_name_ptrs_.push_back(name.c_str());
-    }
+    validate_model_structure();
 
     RCLCPP_INFO(get_node()->get_logger(), "Model loaded: %s", model_path.c_str());
     model_loaded_ = true;
@@ -674,7 +654,7 @@ bool OnnxPolicyController::load_model(const std::string & model_path)
   }
   catch (const std::exception & e)
   {
-    RCLCPP_ERROR(get_node()->get_logger(), "Failed to load ONNX model: %s", e.what());
+    RCLCPP_ERROR(get_node()->get_logger(), "Failed to load model: %s", e.what());
     return false;
   }
 }
@@ -683,7 +663,7 @@ bool OnnxPolicyController::run_model_inference(
   const std::vector<float> & inputs, std::vector<double> & outputs)
 {
   outputs.clear();
-  if (!model_loaded_ || !onnx_session_)
+  if (!model_loaded_ || !policy_)
   {
     RCLCPP_ERROR_THROTTLE(
       get_node()->get_logger(), *get_node()->get_clock(), 5000, "Model not loaded");
@@ -692,32 +672,10 @@ bool OnnxPolicyController::run_model_inference(
 
   try
   {
-    // Prepare input tensor
-    size_t input_size = inputs.size();
-
-    const std::vector<int64_t> input_shape = resolve_input_shape(input_shape_, input_size);
-
-    RCLCPP_DEBUG_THROTTLE(
-      get_node()->get_logger(), *get_node()->get_clock(), 5000,
-      "Creating input tensor with shape from %zu inputs", input_size);
-
-    Ort::Value input_tensor = Ort::Value::CreateTensor<float>(
-      *onnx_memory_info_, const_cast<float *>(inputs.data()), input_size, input_shape.data(),
-      input_shape.size());
-    auto output_tensors = onnx_session_->Run(
-      Ort::RunOptions{nullptr}, input_name_ptrs_.data(), &input_tensor, 1, output_name_ptrs_.data(),
-      1);
-    float * float_array = output_tensors.front().GetTensorMutableData<float>();
-    size_t output_size = output_tensors.front().GetTensorTypeAndShapeInfo().GetElementCount();
+    policy_->run(inputs, outputs);
     RCLCPP_INFO_ONCE(
-      get_node()->get_logger(), "ONNX runtime IO sizes: input_size=%zu output_size=%zu", input_size,
-      output_size);
-    outputs.reserve(output_size);
-    for (size_t i = 0; i < output_size; ++i)
-    {
-      outputs.push_back(static_cast<double>(float_array[i]));
-    }
-
+      get_node()->get_logger(), "Model IO sizes: input_size=%zu output_size=%zu", inputs.size(),
+      outputs.size());
     return true;
   }
   catch (const std::exception & e)
@@ -743,83 +701,8 @@ std::vector<double> OnnxPolicyController::velocity_command_to_policy_input(
     msg.head_roll};
 }
 
-std::vector<int64_t> OnnxPolicyController::resolve_input_shape(
-  const std::vector<int64_t> & model_shape, size_t input_size)
+void OnnxPolicyController::validate_model_structure()
 {
-  if (model_shape.empty())
-  {
-    return {static_cast<int64_t>(input_size)};
-  }
-
-  std::vector<int64_t> resolved = model_shape;
-  int64_t static_elements = 1;
-  int last_dynamic = -1;
-  for (size_t i = 0; i < resolved.size(); ++i)
-  {
-    if (resolved[i] == -1)
-    {
-      // Leading dynamic dims (typically the batch dim) are 1; the last one gets the remainder.
-      resolved[i] = 1;
-      last_dynamic = static_cast<int>(i);
-    }
-    else
-    {
-      static_elements *= resolved[i];
-    }
-  }
-
-  const auto total = static_cast<int64_t>(input_size);
-  if (static_elements <= 0 || total % static_elements != 0)
-  {
-    throw std::invalid_argument(
-      "Input size " + std::to_string(input_size) + " is incompatible with model input shape " +
-      format_shape_string(model_shape));
-  }
-  if (last_dynamic >= 0)
-  {
-    resolved[static_cast<size_t>(last_dynamic)] = total / static_elements;
-  }
-  else if (static_elements != total)
-  {
-    throw std::invalid_argument(
-      "Input size " + std::to_string(input_size) + " does not match model input shape " +
-      format_shape_string(model_shape));
-  }
-  return resolved;
-}
-
-std::string OnnxPolicyController::format_shape_string(const std::vector<int64_t> & shape)
-{
-  std::string shape_str = "[";
-  for (size_t i = 0; i < shape.size(); ++i)
-  {
-    if (i > 0) shape_str += ", ";
-    if (shape[i] == -1)
-    {
-      shape_str += "dynamic";
-    }
-    else
-    {
-      shape_str += std::to_string(shape[i]);
-    }
-  }
-  shape_str += "]";
-  return shape_str;
-}
-
-void OnnxPolicyController::validate_model_structure(size_t num_inputs, size_t num_outputs)
-{
-  if (num_inputs != 1)
-  {
-    RCLCPP_ERROR(get_node()->get_logger(), "Model expects %zu inputs, expected 1", num_inputs);
-    throw std::runtime_error("Invalid number of model inputs");
-  }
-
-  if (num_outputs != 1)
-  {
-    RCLCPP_ERROR(get_node()->get_logger(), "Model expects %zu outputs, expected 1", num_outputs);
-    throw std::runtime_error("Invalid number of model outputs");
-  }
   RCLCPP_DEBUG(get_node()->get_logger(), "Model validation");
   size_t expected_input_size = observation_formatter_->get_observation_dim();
   size_t model_input_size = 1;
@@ -836,7 +719,7 @@ void OnnxPolicyController::validate_model_structure(size_t num_inputs, size_t nu
     }
   }
 
-  std::string shape_str = format_shape_string(input_shape_);
+  std::string shape_str = OnnxPolicy::format_shape_string(input_shape_);
 
   RCLCPP_DEBUG(
     get_node()->get_logger(), "Obs dim=%zu input_shape=%s", expected_input_size, shape_str.c_str());
@@ -871,8 +754,8 @@ void OnnxPolicyController::validate_model_structure(size_t num_inputs, size_t nu
     {
       RCLCPP_WARN(
         get_node()->get_logger(),
-        "Config model_input_size (%d) does not match ONNX model input size (%zu). "
-        "ONNX model shape takes precedence.",
+        "Config model_input_size (%d) does not match model input size (%zu). "
+        "Model shape takes precedence.",
         model_input_size_, model_input_size);
     }
     else
@@ -932,8 +815,8 @@ void OnnxPolicyController::validate_model_structure(size_t num_inputs, size_t nu
       {
         RCLCPP_WARN(
           get_node()->get_logger(),
-          "Config model_output_size (%d) does not match ONNX model output size "
-          "(last dim: %ld, total elements: %ld). ONNX model shape takes precedence.",
+          "Config model_output_size (%d) does not match model output size "
+          "(last dim: %ld, total elements: %ld). Model shape takes precedence.",
           model_output_size_, joint_dim, total_elements);
       }
       else
