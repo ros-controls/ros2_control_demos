@@ -27,12 +27,12 @@ onnx_policy_controller:
   model_input_size: {
     type: int,
     default_value: 0,
-    description: "Expected ONNX model input size (0 = infer from model)",
+    description: "Expected model input size (0 = infer from model)",
   }
   model_output_size: {
     type: int,
     default_value: 0,
-    description: "Expected ONNX model output size (0 = infer from model)",
+    description: "Expected model output size (0 = infer from model)",
   }
   interfaces_broadcaster_topic: {
     type: string,
@@ -120,10 +120,10 @@ onnx_policy_controller:
   stabilization_delay: {
     type: int,
     default_value: 50,
-    description: "Steps to wait before applying ONNX actions"
+    description: "Steps to wait before applying policy actions"
   }
   blend_in_steps: {
     type: int,
     default_value: 200,
-    description: "Steps to gradually blend in ONNX actions after stabilization"
+    description: "Steps to gradually blend in policy actions after stabilization"
   }

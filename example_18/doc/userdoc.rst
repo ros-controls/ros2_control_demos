@@ -167,8 +167,9 @@ it is for this one.
 
 With ExecuTorch, the memory of the policy is planned at export time. ``on_configure()`` allocates
 it and runs the policy once. After that, ``ExecuTorchPolicy::run()`` starts no worker threads and
-allocates no heap memory when its output vector already has room, which tests check. The rest of
-``update()`` is the same for both backends and still allocates.
+allocates no heap memory when its output vector already has room, which tests check. In this
+controller, ``update()`` still allocates with either backend. For example, it creates a new output
+vector on every call.
 
 Current Limitations
 -------------------
