@@ -123,19 +123,20 @@ straight to a ``.pte`` file, without an ONNX step. The controller parameter ``in
 picks how the model at ``model_path`` runs: ``onnxruntime`` (default) or ``executorch``.
 
 ExecuTorch support is optional. It is built only when the ``executorch_vendor`` package, which
-provides the ExecuTorch C++ libraries, is found. Until it is released, build it from
-`rosidl_buffer_backends <https://github.com/ros2/rosidl_buffer_backends>`_, where it is proposed in
-pull request 36, and source it before building example_18. If example_18 was already built,
-``--cmake-clean-cache`` makes CMake look for ExecuTorch again:
+provides the ExecuTorch C++ libraries, is found. Until it is released, build it in a workspace of
+its own from `rosidl_buffer_backends <https://github.com/ros2/rosidl_buffer_backends>`_, so that
+the CUDA and LibTorch packages of that repository stay out of your demos workspace, and source it
+before building example_18. If example_18 was already built, ``--cmake-clean-cache`` makes CMake
+look for ExecuTorch again:
 
 .. code-block:: bash
 
-   cd ~/ros2_ws/src
+   mkdir -p ~/executorch_ws/src && cd ~/executorch_ws/src
    git clone https://github.com/ros2/rosidl_buffer_backends.git
-   cd rosidl_buffer_backends && git fetch origin pull/36/head && git checkout FETCH_HEAD
-   cd ~/ros2_ws
+   cd ~/executorch_ws
    colcon build --packages-select executorch_vendor
    source install/setup.bash
+   cd ~/ros2_ws
    colcon build --symlink-install --packages-select ros2_control_demo_description ros2_control_demo_example_18 \
      --cmake-clean-cache
 
