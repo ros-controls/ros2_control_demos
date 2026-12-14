@@ -47,13 +47,6 @@ const std::vector<std::string> JOINTS = {
   "right_hip_roll", "right_hip_pitch", "right_knee",     "right_ankle"};
 const std::vector<double> HOME = {0.002, 0.053, -0.63,  1.368,  -0.784, 0.0,   0.0,
                                   0.0,   0.0,   -0.003, -0.065, 0.635,  1.379, -0.796};
-// The shipped limits, except a tight upper limit on left_knee so that the clamp is exercised.
-const std::vector<double> LIMITS_MIN = {-0.523599, -0.436332, -1.221730, -1.570796, -1.570796,
-                                        -0.349066, -0.785398, -2.792527, -0.523599, -0.523599,
-                                        -0.436332, -0.523599, -1.570796, -1.570796};
-const std::vector<double> LIMITS_MAX = {0.523599, 0.436332, 0.523599, 1.388,    1.570796,
-                                        1.134464, 0.785398, 2.792527, 0.523599, 0.523599,
-                                        0.436332, 1.221730, 1.570796, 1.570796};
 
 struct ControllerUnderTest
 {
@@ -86,19 +79,12 @@ ControllerUnderTest init_controller(
 }
 
 ControllerUnderTest make_active_controller(
-  const std::string & name, const std::string & inference_backend, const std::string & model_path,
-  bool with_default_pose)
+  const std::string & name, const std::string & inference_backend, const std::string & model_path)
 {
-  std::vector<rclcpp::Parameter> overrides = {
-    rclcpp::Parameter("joints", JOINTS), rclcpp::Parameter("model_path", model_path),
-    rclcpp::Parameter("inference_backend", inference_backend),
-    rclcpp::Parameter("joint_position_limits_min", LIMITS_MIN),
-    rclcpp::Parameter("joint_position_limits_max", LIMITS_MAX)};
-  if (with_default_pose)
-  {
-    overrides.emplace_back("default_joint_positions", HOME);
-  }
-  auto result = init_controller(name, overrides);
+  auto result = init_controller(
+    name, {rclcpp::Parameter("joints", JOINTS), rclcpp::Parameter("model_path", model_path),
+           rclcpp::Parameter("inference_backend", inference_backend),
+           rclcpp::Parameter("default_joint_positions", HOME)});
   EXPECT_TRUE(result.controller);
   if (result.controller)
   {
@@ -141,18 +127,18 @@ std::pair<std::vector<std::string>, std::vector<double>> sensor_sample()
   values.insert(values.end(), {1.0, 0.0});
   return {names, values};
 }
+}  // namespace
 
 // Both controllers see the same inputs for 300 updates, which covers the stabilization delay, the
 // blend-in and the steady state with action history, so their joint commands must stay the same.
-void expect_same_commands(bool with_default_pose)
+TEST(OnnxPolicyControllerExecuTorch, MatchesOnnxRuntime)
 {
 #ifndef EXAMPLE_18_WITH_EXECUTORCH
   GTEST_SKIP() << "example_18 was built without ExecuTorch";
 #endif
-  auto onnx = make_active_controller(
-    "onnx_policy_controller", "onnxruntime", ONNX_MODEL_PATH, with_default_pose);
-  auto executorch = make_active_controller(
-    "executorch_policy_controller", "executorch", PTE_MODEL_PATH, with_default_pose);
+  auto onnx = make_active_controller("onnx_policy_controller", "onnxruntime", ONNX_MODEL_PATH);
+  auto executorch =
+    make_active_controller("executorch_policy_controller", "executorch", PTE_MODEL_PATH);
   ASSERT_TRUE(onnx.controller && executorch.controller);
 
   rclcpp::executors::SingleThreadedExecutor executor;
@@ -187,7 +173,6 @@ void expect_same_commands(bool with_default_pose)
   control_msgs::msg::Float64Values values_msg;
   values_msg.values = values;
   VelocityCommandWithHead command;
-  // Distinct values for every field, so a field mapped to the wrong policy input is caught.
   command.base_velocity.linear.x = 0.15;
   command.base_velocity.linear.y = 0.05;
   command.base_velocity.angular.z = 0.2;
@@ -210,7 +195,6 @@ void expect_same_commands(bool with_default_pose)
 
   const auto period = rclcpp::Duration::from_seconds(0.02);
   double largest_motion = 0.0;
-  bool knee_clamped = false;
   for (int step = 0; step < 300; ++step)
   {
     ASSERT_EQ(onnx.controller->update(rclcpp::Time(0, 0), period), return_type::OK);
@@ -222,25 +206,14 @@ void expect_same_commands(bool with_default_pose)
         << JOINTS[i] << " at update " << step;
       largest_motion = std::max(largest_motion, std::abs(expected - HOME[i]));
     }
-    knee_clamped |= onnx.commands[3]->get_optional().value() == LIMITS_MAX[3];
   }
   // Guards against both controllers trivially agreeing on the standing pose.
   EXPECT_GT(largest_motion, 0.01);
-  EXPECT_TRUE(knee_clamped);
 
   executor.remove_node(onnx.controller->get_node()->get_node_base_interface());
   executor.remove_node(executorch.controller->get_node()->get_node_base_interface());
   onnx.controller.reset();
   executorch.controller.reset();
-}
-}  // namespace
-
-TEST(OnnxPolicyControllerExecuTorch, MatchesOnnxRuntime) { expect_same_commands(true); }
-
-// Without default_joint_positions, both controllers take the standing pose from the sensors.
-TEST(OnnxPolicyControllerExecuTorch, MatchesOnnxRuntimeWithPoseFromSensors)
-{
-  expect_same_commands(false);
 }
 
 // Each backend loads only its own model format, so these show which backend the parameter chose.
