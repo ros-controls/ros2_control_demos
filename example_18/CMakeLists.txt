@@ -167,14 +167,19 @@ pluginlib_export_plugin_description_file(hardware_interface ros2_control_demo_ex
 pluginlib_export_plugin_description_file(controller_interface ros2_control_demo_example_18.xml)
 
 # INSTALL
-install(DIRECTORY controller/include/ DESTINATION include/onnx_policy_controller)
+# The ExecuTorch policy is linked privately, so its header is not part of the installed interface.
+install(DIRECTORY controller/include/ DESTINATION include/onnx_policy_controller
+  PATTERN executorch_policy.hpp EXCLUDE
+)
 install(DIRECTORY hardware/include/ DESTINATION include)
 install(DIRECTORY bringup/ DESTINATION share/ros2_control_demo_example_18)
 install(DIRECTORY description/launch DESTINATION share/ros2_control_demo_example_18/description)
 install(DIRECTORY onnx_model/ DESTINATION share/ros2_control_demo_example_18/onnx_model)
-install(DIRECTORY executorch_model/ DESTINATION share/ros2_control_demo_example_18/executorch_model
-  FILES_MATCHING PATTERN "*.pte"
-)
+if(executorch_vendor_FOUND)
+  install(DIRECTORY executorch_model/ DESTINATION share/ros2_control_demo_example_18/executorch_model
+    FILES_MATCHING PATTERN "*.pte"
+  )
+endif()
 install(TARGETS observation_formatter action_processor onnx_policy_controller_parameters ${PROJECT_NAME}_lib
   EXPORT export_ros2_control_demo_example_18
   RUNTIME DESTINATION bin
