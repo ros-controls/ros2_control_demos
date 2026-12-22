@@ -142,18 +142,14 @@ target_link_libraries(${PROJECT_NAME}_lib PUBLIC
 target_link_libraries(${PROJECT_NAME}_lib PUBLIC onnxruntime::onnxruntime)
 
 if(executorch_vendor_FOUND)
-  add_library(executorch_policy STATIC controller/src/executorch_policy.cpp)
-  set_target_properties(executorch_policy PROPERTIES POSITION_INDEPENDENT_CODE ON)
-  target_compile_features(executorch_policy PUBLIC cxx_std_17)
-  target_include_directories(executorch_policy PUBLIC ${PROJECT_SOURCE_DIR}/controller/include)
-  target_link_libraries(executorch_policy PUBLIC
+  target_sources(${PROJECT_NAME}_lib PRIVATE controller/src/executorch_policy.cpp)
+  target_compile_definitions(${PROJECT_NAME}_lib PRIVATE EXAMPLE_18_WITH_EXECUTORCH)
+  # PRIVATE keeps ExecuTorch out of the exported interface of the library.
+  target_link_libraries(${PROJECT_NAME}_lib PRIVATE
     executorch::runtime
     executorch::threadpool
     executorch::backend_xnnpack
   )
-  # PRIVATE keeps ExecuTorch out of the exported interface of the library.
-  target_link_libraries(${PROJECT_NAME}_lib PRIVATE executorch_policy)
-  target_compile_definitions(${PROJECT_NAME}_lib PRIVATE EXAMPLE_18_WITH_EXECUTORCH)
 endif()
 
 # rosidl emits MessageTraits::member_names with single-brace std::array initialization
@@ -176,8 +172,8 @@ install(DIRECTORY bringup/ DESTINATION share/ros2_control_demo_example_18)
 install(DIRECTORY description/launch DESTINATION share/ros2_control_demo_example_18/description)
 install(DIRECTORY onnx_model/ DESTINATION share/ros2_control_demo_example_18/onnx_model)
 if(executorch_vendor_FOUND)
-  install(DIRECTORY executorch_model/ DESTINATION share/ros2_control_demo_example_18/executorch_model
-    FILES_MATCHING PATTERN "*.pte"
+  install(FILES executorch_model/open_duck_mini_policy.pte
+    DESTINATION share/ros2_control_demo_example_18/executorch_model
   )
 endif()
 install(TARGETS observation_formatter action_processor onnx_policy_controller_parameters ${PROJECT_NAME}_lib
@@ -269,7 +265,7 @@ if(BUILD_TESTING)
     )
 
     ament_add_gtest(test_executorch_policy controller/test/test_executorch_policy.cpp)
-    target_link_libraries(test_executorch_policy executorch_policy onnxruntime::onnxruntime)
+    target_link_libraries(test_executorch_policy ${PROJECT_NAME}_lib executorch::runtime)
     target_compile_definitions(test_executorch_policy PRIVATE
       PTE_MODEL_PATH="${PROJECT_SOURCE_DIR}/executorch_model/open_duck_mini_policy.pte"
       ONNX_MODEL_PATH="${PROJECT_SOURCE_DIR}/onnx_model/open_duck_mini_policy.onnx")
