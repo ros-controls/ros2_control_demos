@@ -101,9 +101,9 @@ Design overview
 
 At a high level, the demo uses the following control structure.
 
-* Control pipeline: (1) Observation formatter — sensor data (IMU, joint states, velocity commands, foot contacts) into the model's observation vector; (2) ONNX inference — policy outputs raw actions; (3) Action formatter — scale, clamp to joint limits, rate limit, then write to hardware.
+* Control pipeline: (1) Observation formatter — sensor data (IMU, joint states, velocity commands, foot contacts) into the model's observation vector; (2) Inference — policy outputs raw actions; (3) Action formatter — scale, clamp to joint limits, rate limit, then write to hardware.
 
-* Data flow: MuJoCo → hardware interface (joint states, IMU, contact sensors) → state_interfaces_broadcaster → ``/state_interfaces_broadcaster/values`` → OnnxPolicyController (subscribes and runs ONNX) → command interfaces → hardware → MuJoCo. User commands: ``/onnx_policy_controller/cmd_velocity_with_head`` (VelocityCommandWithHead: ``base_velocity`` + head joint positions).
+* Data flow: MuJoCo → hardware interface (joint states, IMU, contact sensors) → state_interfaces_broadcaster → ``/state_interfaces_broadcaster/values`` → OnnxPolicyController (subscribes and runs the policy) → command interfaces → hardware → MuJoCo. User commands: ``/onnx_policy_controller/cmd_velocity_with_head`` (VelocityCommandWithHead: ``base_velocity`` + head joint positions).
 
 * Hardware: ``DuckMiniMujocoSystemInterface`` adds foot contact detection via ``mjData->contact[]``; sensors with ``mujoco_type="contact"`` expose ``contact_raw``. MuJoCo model uses BAM-tuned actuator parameters and built-in position actuators.
 
@@ -112,7 +112,7 @@ At a high level, the demo uses the following control structure.
 ONNX integration
 ----------------
 
-``OnnxPolicyController`` uses ONNX Runtime (via the ``onnxruntime_vendor`` package) to turn the observation vector into joint commands. The observation (floats) is wrapped into an ``Ort::Value`` tensor and passed to the ONNX session, which returns an output tensor. The model outputs relative joint positions as floats; these are converted to doubles, then ActionProcessor scales them by ``action_scale`` (default 0.25), adds default joint positions, and sends the resulting absolute positions to the hardware. Default positions are taken from the first sensor read, or from ``default_joint_positions`` in the controller configuration.
+``OnnxPolicyController`` uses ONNX Runtime (via the ``onnxruntime_vendor`` package) to turn the observation vector into joint commands. ``OnnxPolicy`` wraps the observation (floats) into an ``Ort::Value`` tensor and passes it to the ONNX session, which returns an output tensor. The model outputs relative joint positions as floats; these are converted to doubles, then ActionProcessor scales them by ``action_scale`` (default 0.25), adds default joint positions, and sends the resulting absolute positions to the hardware. Default positions are taken from the first sensor read, or from ``default_joint_positions`` in the controller configuration.
 
 Running the policy with ExecuTorch
 ----------------------------------
@@ -120,7 +120,8 @@ Running the policy with ExecuTorch
 The controller can also run the policy with `ExecuTorch <https://github.com/pytorch/executorch>`_,
 PyTorch's solution for deploying models on devices. A policy trained in PyTorch is then exported
 straight to a ``.pte`` file, without an ONNX step. The controller parameter ``inference_backend``
-picks how the model at ``model_path`` runs: ``onnxruntime`` (default) or ``executorch``.
+picks how the model at ``model_path`` runs: ``onnxruntime`` (default, class ``OnnxPolicy``) or
+``executorch`` (class ``ExecuTorchPolicy``).
 
 ExecuTorch support is optional. It is built only when the ``executorch_vendor`` package, which
 provides the ExecuTorch C++ libraries, is found. Until it is released, build it in a workspace of
@@ -139,6 +140,7 @@ look for ExecuTorch again:
    cd ~/ros2_ws
    colcon build --symlink-install --packages-select ros2_control_demo_description ros2_control_demo_example_18 \
      --cmake-clean-cache
+   source install/setup.bash
 
 Then start the demo with the bundled ExecuTorch program:
 
@@ -160,6 +162,9 @@ module to ``export_policy()`` from that script (run Python in the ``executorch_m
    from export_open_duck_mini_policy import export_policy
 
    export_policy(my_policy, 101, "my_policy.pte")  # 101 is the observation size
+
+To run it, set ``model_path`` in ``bringup/config/open_duck_mini_executorch.yaml`` to the full path
+of ``my_policy.pte`` and build example_18 again.
 
 The policy must use the observation and action layout described above. The controller links only
 the XNNPACK backend of ExecuTorch, so every operator of the policy must be delegated to XNNPACK.
