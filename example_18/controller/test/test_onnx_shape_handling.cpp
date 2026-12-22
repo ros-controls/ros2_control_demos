@@ -33,7 +33,7 @@ protected:
 // Test format_shape_string with various shapes
 TEST_F(TestOnnxShapeHandling, FormatShapeString)
 {
-  const auto format_shape_string = &OnnxPolicy::format_shape_string;
+  const auto format_shape_string = &onnx_policy_controller::format_shape_string;
   EXPECT_EQ(format_shape_string({1, 46}), "[1, 46]");
   EXPECT_EQ(format_shape_string({-1, 46}), "[dynamic, 46]");
   EXPECT_EQ(format_shape_string({46}), "[46]");

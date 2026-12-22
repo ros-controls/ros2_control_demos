@@ -25,26 +25,20 @@ namespace onnx_policy_controller
 {
 
 /**
- * @brief A policy model with one float input and one float output.
+ * @brief A loaded policy model with one float input and one float output.
  *
- * OnnxPolicyController picks the implementation with its inference_backend parameter.
+ * OnnxPolicyController picks the implementation with its inference_backend parameter. The
+ * constructor of each implementation loads the model and throws if it cannot be used.
  */
 class Policy
 {
 public:
   virtual ~Policy() = default;
 
-  /**
-   * @brief Load the model at @p model_path.
-   * @throws std::exception if the model cannot be loaded or does not have exactly one input and
-   * one output.
-   */
-  virtual void load(const std::string & model_path) = 0;
-
-  /// Shape of the model input. -1 marks a dynamic dimension of an ONNX model.
+  /** @brief Shape of the model input. -1 marks a dynamic dimension of an ONNX model. */
   virtual const std::vector<int64_t> & input_shape() const = 0;
 
-  /// Shape of the model output. -1 marks a dynamic dimension of an ONNX model.
+  /** @brief Shape of the model output. -1 marks a dynamic dimension of an ONNX model. */
   virtual const std::vector<int64_t> & output_shape() const = 0;
 
   /**
@@ -53,6 +47,28 @@ public:
    */
   virtual void run(const std::vector<float> & inputs, std::vector<double> & outputs) = 0;
 };
+
+/**
+ * @brief Format a tensor shape for logging, printing dynamic (-1) dimensions as "dynamic".
+ */
+inline std::string format_shape_string(const std::vector<int64_t> & shape)
+{
+  std::string shape_str = "[";
+  for (size_t i = 0; i < shape.size(); ++i)
+  {
+    if (i > 0) shape_str += ", ";
+    if (shape[i] == -1)
+    {
+      shape_str += "dynamic";
+    }
+    else
+    {
+      shape_str += std::to_string(shape[i]);
+    }
+  }
+  shape_str += "]";
+  return shape_str;
+}
 
 }  // namespace onnx_policy_controller
 

@@ -46,19 +46,20 @@ constexpr int LOG_INTERVAL_CONTROL = 50;     // ~1 second at 50Hz
 constexpr int LOG_INTERVAL_CLIP = 25;        // Every 25 updates
 constexpr int LOG_INTERVAL_CMD_WRITE = 250;  // Less frequent
 
-std::unique_ptr<Policy> make_policy(const std::string & inference_backend)
+std::unique_ptr<Policy> make_policy(
+  const std::string & inference_backend, const std::string & model_path)
 {
   if (inference_backend == "executorch")
   {
 #ifdef EXAMPLE_18_WITH_EXECUTORCH
-    return std::make_unique<ExecuTorchPolicy>();
+    return std::make_unique<ExecuTorchPolicy>(model_path);
 #else
     throw std::runtime_error(
       "example_18 was built without ExecuTorch. Build and source executorch_vendor, then build "
       "example_18 again with --cmake-clean-cache.");
 #endif
   }
-  return std::make_unique<OnnxPolicy>();
+  return std::make_unique<OnnxPolicy>(model_path);
 }
 }  // anonymous namespace
 
@@ -636,15 +637,14 @@ bool OnnxPolicyController::load_model(const std::string & model_path)
 {
   try
   {
-    policy_ = make_policy(params_.inference_backend);
-    policy_->load(model_path);
+    policy_ = make_policy(params_.inference_backend, model_path);
     input_shape_ = policy_->input_shape();
     output_shape_ = policy_->output_shape();
 
     RCLCPP_INFO(
       get_node()->get_logger(), "Model IO shapes (%s): input=%s output=%s",
-      params_.inference_backend.c_str(), OnnxPolicy::format_shape_string(input_shape_).c_str(),
-      OnnxPolicy::format_shape_string(output_shape_).c_str());
+      params_.inference_backend.c_str(), format_shape_string(input_shape_).c_str(),
+      format_shape_string(output_shape_).c_str());
 
     validate_model_structure();
 
@@ -719,7 +719,7 @@ void OnnxPolicyController::validate_model_structure()
     }
   }
 
-  std::string shape_str = OnnxPolicy::format_shape_string(input_shape_);
+  std::string shape_str = format_shape_string(input_shape_);
 
   RCLCPP_DEBUG(
     get_node()->get_logger(), "Obs dim=%zu input_shape=%s", expected_input_size, shape_str.c_str());

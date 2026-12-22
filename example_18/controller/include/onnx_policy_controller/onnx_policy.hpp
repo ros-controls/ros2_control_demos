@@ -19,7 +19,6 @@
 
 #include <onnxruntime_cxx_api.h>
 
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -34,18 +33,13 @@ namespace onnx_policy_controller
 class OnnxPolicy : public Policy
 {
 public:
-  void load(const std::string & model_path) override;
+  explicit OnnxPolicy(const std::string & model_path);
 
   const std::vector<int64_t> & input_shape() const override { return input_shape_; }
 
   const std::vector<int64_t> & output_shape() const override { return output_shape_; }
 
   void run(const std::vector<float> & inputs, std::vector<double> & outputs) override;
-
-  /**
-   * @brief Format a tensor shape for logging, printing dynamic (-1) dimensions as "dynamic".
-   */
-  static std::string format_shape_string(const std::vector<int64_t> & shape);
 
   /**
    * @brief Resolve dynamic (-1) dimensions of an ONNX input shape for a flat input buffer.
@@ -64,13 +58,11 @@ public:
 
 private:
   // Declared before the session, so that the session is destroyed first.
-  std::unique_ptr<Ort::Env> onnx_env_;
-  std::unique_ptr<Ort::MemoryInfo> onnx_memory_info_;
-  std::unique_ptr<Ort::Session> onnx_session_;
-  std::vector<std::string> input_names_;
-  std::vector<std::string> output_names_;
-  std::vector<const char *> input_name_ptrs_;
-  std::vector<const char *> output_name_ptrs_;
+  Ort::Env onnx_env_;
+  Ort::MemoryInfo onnx_memory_info_;
+  Ort::Session onnx_session_;
+  std::string input_name_;
+  std::string output_name_;
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> output_shape_;
 };

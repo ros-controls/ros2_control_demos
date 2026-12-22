@@ -165,12 +165,6 @@ The policy must use the observation and action layout described above. The contr
 the XNNPACK backend of ExecuTorch, so every operator of the policy must be delegated to XNNPACK, as
 it is for this one.
 
-With ExecuTorch, the memory of the policy is planned at export time. ``on_configure()`` allocates
-it and runs the policy once. After that, ``ExecuTorchPolicy::run()`` starts no worker threads and
-allocates no heap memory when its output vector already has room, which tests check. In this
-controller, ``update()`` still allocates with either backend. For example, it creates a new output
-vector on every call.
-
 Current Limitations
 -------------------
 Occasionally, the robot may fall over. Further model fine-tuning or domain randomization can help improve robustness.

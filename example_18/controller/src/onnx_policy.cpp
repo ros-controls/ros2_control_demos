@@ -21,39 +21,25 @@
 namespace onnx_policy_controller
 {
 
-void OnnxPolicy::load(const std::string & model_path)
+OnnxPolicy::OnnxPolicy(const std::string & model_path)
+: onnx_env_(ORT_LOGGING_LEVEL_WARNING, "LocomotionController"),
+  onnx_memory_info_(Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault)),
+  onnx_session_(nullptr)
 {
-  onnx_env_ = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_WARNING, "LocomotionController");
-  onnx_memory_info_ = std::make_unique<Ort::MemoryInfo>(
-    Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault));
   Ort::SessionOptions session_options;
   session_options.SetIntraOpNumThreads(1);
   session_options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_BASIC);
-  onnx_session_ = std::make_unique<Ort::Session>(*onnx_env_, model_path.c_str(), session_options);
+  onnx_session_ = Ort::Session(onnx_env_, model_path.c_str(), session_options);
+  if (onnx_session_.GetInputCount() != 1 || onnx_session_.GetOutputCount() != 1)
+  {
+    throw std::runtime_error("Model must have one input and one output");
+  }
+
   Ort::AllocatorWithDefaultOptions allocator;
-  size_t num_inputs = onnx_session_->GetInputCount();
-  size_t num_outputs = onnx_session_->GetOutputCount();
-  if (num_inputs != 1)
-  {
-    throw std::runtime_error("Model has " + std::to_string(num_inputs) + " inputs, expected 1");
-  }
-  if (num_outputs != 1)
-  {
-    throw std::runtime_error("Model has " + std::to_string(num_outputs) + " outputs, expected 1");
-  }
-
-  input_names_.clear();
-  auto input_name = onnx_session_->GetInputNameAllocated(0, allocator);
-  input_names_.push_back(std::string(input_name.get()));
-  input_shape_ = onnx_session_->GetInputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();
-
-  output_names_.clear();
-  auto output_name = onnx_session_->GetOutputNameAllocated(0, allocator);
-  output_names_.push_back(std::string(output_name.get()));
-  output_shape_ = onnx_session_->GetOutputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();
-
-  input_name_ptrs_ = {input_names_.front().c_str()};
-  output_name_ptrs_ = {output_names_.front().c_str()};
+  input_name_ = onnx_session_.GetInputNameAllocated(0, allocator).get();
+  output_name_ = onnx_session_.GetOutputNameAllocated(0, allocator).get();
+  input_shape_ = onnx_session_.GetInputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();
+  output_shape_ = onnx_session_.GetOutputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();
 }
 
 void OnnxPolicy::run(const std::vector<float> & inputs, std::vector<double> & outputs)
@@ -61,11 +47,12 @@ void OnnxPolicy::run(const std::vector<float> & inputs, std::vector<double> & ou
   const size_t input_size = inputs.size();
   const std::vector<int64_t> input_shape = resolve_input_shape(input_shape_, input_size);
   Ort::Value input_tensor = Ort::Value::CreateTensor<float>(
-    *onnx_memory_info_, const_cast<float *>(inputs.data()), input_size, input_shape.data(),
+    onnx_memory_info_, const_cast<float *>(inputs.data()), input_size, input_shape.data(),
     input_shape.size());
-  auto output_tensors = onnx_session_->Run(
-    Ort::RunOptions{nullptr}, input_name_ptrs_.data(), &input_tensor, 1, output_name_ptrs_.data(),
-    1);
+  const char * input_name = input_name_.c_str();
+  const char * output_name = output_name_.c_str();
+  auto output_tensors =
+    onnx_session_.Run(Ort::RunOptions{nullptr}, &input_name, &input_tensor, 1, &output_name, 1);
   const float * float_array = output_tensors.front().GetTensorMutableData<float>();
   const size_t output_size = output_tensors.front().GetTensorTypeAndShapeInfo().GetElementCount();
   outputs.assign(float_array, float_array + output_size);
@@ -114,25 +101,6 @@ std::vector<int64_t> OnnxPolicy::resolve_input_shape(
       format_shape_string(model_shape));
   }
   return resolved;
-}
-
-std::string OnnxPolicy::format_shape_string(const std::vector<int64_t> & shape)
-{
-  std::string shape_str = "[";
-  for (size_t i = 0; i < shape.size(); ++i)
-  {
-    if (i > 0) shape_str += ", ";
-    if (shape[i] == -1)
-    {
-      shape_str += "dynamic";
-    }
-    else
-    {
-      shape_str += std::to_string(shape[i]);
-    }
-  }
-  shape_str += "]";
-  return shape_str;
 }
 
 }  // namespace onnx_policy_controller
