@@ -222,7 +222,8 @@ if(BUILD_TESTING)
     controller/test/test_onnx_policy_controller_update.cpp)
   target_link_libraries(test_onnx_policy_controller_update ${PROJECT_NAME}_lib)
   target_compile_definitions(test_onnx_policy_controller_update PRIVATE
-    ONNX_MODEL_PATH="${PROJECT_SOURCE_DIR}/onnx_model/open_duck_mini_policy.onnx")
+    ONNX_MODEL_PATH="${PROJECT_SOURCE_DIR}/onnx_model/open_duck_mini_policy.onnx"
+    PTE_MODEL_PATH="${PROJECT_SOURCE_DIR}/executorch_model/open_duck_mini_policy.pte")
 
   ament_add_gtest(test_onnx_policy_controller_mujoco controller/test/test_onnx_policy_controller_mujoco.cpp)
   target_include_directories(test_onnx_policy_controller_mujoco PRIVATE ${PROJECT_SOURCE_DIR}/controller/include)
@@ -248,16 +249,8 @@ if(BUILD_TESTING)
   ament_add_gtest(test_joint_position_limiting
     controller/test/test_joint_position_limiting.cpp)
 
-  ament_add_gtest(test_onnx_policy_controller_executorch
-    controller/test/test_onnx_policy_controller_executorch.cpp)
-  target_link_libraries(test_onnx_policy_controller_executorch ${PROJECT_NAME}_lib)
-  target_compile_definitions(test_onnx_policy_controller_executorch PRIVATE
-    PTE_MODEL_PATH="${PROJECT_SOURCE_DIR}/executorch_model/open_duck_mini_policy.pte"
-    ONNX_MODEL_PATH="${PROJECT_SOURCE_DIR}/onnx_model/open_duck_mini_policy.onnx")
-
   if(executorch_vendor_FOUND)
-    target_compile_definitions(test_onnx_policy_controller_executorch PRIVATE
-      EXAMPLE_18_WITH_EXECUTORCH)
+    target_compile_definitions(test_onnx_policy_controller_update PRIVATE EXAMPLE_18_WITH_EXECUTORCH)
 
     add_ros_isolated_launch_test(test/test_example_18_mujoco_launch.py
       TARGET test_example_18_mujoco_launch_executorch
