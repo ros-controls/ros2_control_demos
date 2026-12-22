@@ -78,6 +78,9 @@ def export_policy(policy, observation_size, pte_path):
     program = to_edge_transform_and_lower(
         exported, partitioner=[XnnpackPartitioner()]
     ).to_executorch()
+    not_delegated = [op.name for op in program.executorch_program.execution_plan[0].operators]
+    if not_delegated:
+        raise ValueError(f"XNNPACK cannot run these operators of the policy: {not_delegated}")
     with open(pte_path, "wb") as f:
         f.write(program.buffer)
 

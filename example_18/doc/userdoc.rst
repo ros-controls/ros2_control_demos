@@ -162,8 +162,8 @@ module to ``export_policy()`` from that script (run Python in the ``executorch_m
    export_policy(my_policy, 101, "my_policy.pte")  # 101 is the observation size
 
 The policy must use the observation and action layout described above. The controller links only
-the XNNPACK backend of ExecuTorch, so every operator of the policy must be delegated to XNNPACK, as
-it is for this one.
+the XNNPACK backend of ExecuTorch, so every operator of the policy must be delegated to XNNPACK.
+``export_policy()`` raises an error that names the ones that are not.
 
 Current Limitations
 -------------------

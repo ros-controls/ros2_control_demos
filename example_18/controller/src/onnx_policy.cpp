@@ -21,6 +21,20 @@
 namespace onnx_policy_controller
 {
 
+namespace
+{
+std::vector<int64_t> float_tensor_shape(const Ort::TypeInfo & type_info, const std::string & what)
+{
+  if (
+    type_info.GetONNXType() != ONNX_TYPE_TENSOR ||
+    type_info.GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT)
+  {
+    throw std::runtime_error(what + " is not a float tensor");
+  }
+  return type_info.GetTensorTypeAndShapeInfo().GetShape();
+}
+}  // namespace
+
 OnnxPolicy::OnnxPolicy(const std::string & model_path)
 : onnx_env_(ORT_LOGGING_LEVEL_WARNING, "LocomotionController"),
   onnx_memory_info_(Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault)),
@@ -38,8 +52,8 @@ OnnxPolicy::OnnxPolicy(const std::string & model_path)
   Ort::AllocatorWithDefaultOptions allocator;
   input_name_ = onnx_session_.GetInputNameAllocated(0, allocator).get();
   output_name_ = onnx_session_.GetOutputNameAllocated(0, allocator).get();
-  input_shape_ = onnx_session_.GetInputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();
-  output_shape_ = onnx_session_.GetOutputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();
+  input_shape_ = float_tensor_shape(onnx_session_.GetInputTypeInfo(0), "Input");
+  output_shape_ = float_tensor_shape(onnx_session_.GetOutputTypeInfo(0), "Output");
 }
 
 void OnnxPolicy::run(const std::vector<float> & inputs, std::vector<double> & outputs)

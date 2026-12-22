@@ -18,9 +18,11 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <random>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "onnx_policy_controller/executorch_policy.hpp"
@@ -33,6 +35,17 @@ namespace
 {
 constexpr size_t kObservationSize = 101;
 constexpr size_t kActionSize = 14;
+
+void expect_changed_byte_throws(size_t offset, char value)
+{
+  std::ifstream bundled(PTE_MODEL_PATH, std::ios::binary);
+  std::string program(std::istreambuf_iterator<char>(bundled), {});
+  program.at(offset) = value;
+  const std::string path = ::testing::TempDir() + "changed_policy.pte";
+  std::ofstream(path, std::ios::binary) << program;
+  EXPECT_THROW(ExecuTorchPolicy{path}, std::runtime_error);
+  std::filesystem::remove(path);
+}
 }  // namespace
 
 // First in this file, so no earlier test has started a thread pool that would hide a new one.
@@ -64,6 +77,18 @@ TEST(ExecuTorchPolicyTest, LoadsBundledPolicy)
 TEST(ExecuTorchPolicyTest, MissingFileThrows)
 {
   EXPECT_THROW(ExecuTorchPolicy{"does_not_exist.pte"}, std::runtime_error);
+}
+
+TEST(ExecuTorchPolicyTest, DamagedFileThrows)
+{
+  // Part of the offset of the execution plan, which now points far outside of the file.
+  expect_changed_byte_throws(87, 0x7f);
+}
+
+TEST(ExecuTorchPolicyTest, OutputWithoutPlannedMemoryThrows)
+{
+  // The output then has no memory plan, as after an export with alloc_graph_output=False.
+  expect_changed_byte_throws(1454, 0);
 }
 
 TEST(ExecuTorchPolicyTest, WrongInputSizeThrows)

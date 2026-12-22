@@ -654,7 +654,9 @@ bool OnnxPolicyController::load_model(const std::string & model_path)
   }
   catch (const std::exception & e)
   {
-    RCLCPP_ERROR(get_node()->get_logger(), "Failed to load model: %s", e.what());
+    RCLCPP_ERROR(
+      get_node()->get_logger(), "Failed to load model with %s: %s",
+      params_.inference_backend.c_str(), e.what());
     return false;
   }
 }

@@ -16,6 +16,8 @@
 
 #include <gtest/gtest.h>
 
+#include <filesystem>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -126,6 +128,21 @@ TEST_F(TestOnnxShapeHandling, DimensionMatching)
   has_dynamic_dim = true;
   bool should_validate = !has_dynamic_dim;
   EXPECT_FALSE(should_validate);
+}
+
+// run() reads the output as floats, so a model that returns another type must not load.
+TEST(OnnxPolicyTest, NonFloatOutputThrows)
+{
+  // An ONNX model with one Cast node, which turns a float into a double.
+  const std::string model =
+    "\x08\x08:2\n\x17\n\x01x\x12\x01y\"\x04"
+    "Cast*\t\n\x02to\x18\x0b\xa0\x01\x02\x12\x01gZ\t\n\x01x\x12\x04\n\x02\x08\x01"
+    "b\t\n\x01y\x12\x04\n\x02\x08\x0b"
+    "B\x02\x10\r";
+  const std::string path = ::testing::TempDir() + "float_to_double.onnx";
+  std::ofstream(path, std::ios::binary) << model;
+  EXPECT_THROW(OnnxPolicy{path}, std::runtime_error);
+  std::filesystem::remove(path);
 }
 
 int main(int argc, char ** argv)

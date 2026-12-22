@@ -28,6 +28,7 @@ namespace onnx_policy_controller
 using executorch::extension::zeros;
 using executorch::extension::threadpool::NoThreadPoolGuard;
 using executorch::runtime::Error;
+using executorch::runtime::Program;
 using executorch::runtime::Result;
 using executorch::runtime::TensorInfo;
 
@@ -54,7 +55,8 @@ std::vector<int64_t> float_tensor_shape(const Result<TensorInfo> & info, const s
 
 ExecuTorchPolicy::ExecuTorchPolicy(const std::string & model_path) : module_(model_path)
 {
-  check(module_.load(), "Cannot load program");
+  // The default verification reads only the file header, so a damaged program could crash here.
+  check(module_.load(Program::Verification::InternalConsistency), "Cannot load program");
   const auto forward = module_.method_meta("forward");
   check(forward.error(), "Program has no forward method");
   if (forward->num_inputs() != 1 || forward->num_outputs() != 1)
@@ -63,6 +65,10 @@ ExecuTorchPolicy::ExecuTorchPolicy(const std::string & model_path) : module_(mod
   }
   input_shape_ = float_tensor_shape(forward->input_tensor_meta(0), "Input");
   output_shape_ = float_tensor_shape(forward->output_tensor_meta(0), "Output");
+  if (!forward->output_tensor_meta(0)->is_memory_planned())
+  {
+    throw std::runtime_error("Output has no memory planned at export time");
+  }
   input_ = zeros({input_shape_.begin(), input_shape_.end()});
 
   // XNNPACK takes ExecuTorch's thread pool when the method is loaded. Without it the policy
