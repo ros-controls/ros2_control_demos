@@ -55,7 +55,7 @@ std::unique_ptr<Policy> make_policy(
     return std::make_unique<ExecuTorchPolicy>(model_path);
 #else
     throw std::runtime_error(
-      "example_18 was built without ExecuTorch. Build and source executorch_vendor, then build "
+      "example_18 was built without ExecuTorch. Install executorch_vendor, then build "
       "example_18 again with --cmake-clean-cache.");
 #endif
   }

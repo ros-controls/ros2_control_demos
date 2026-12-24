@@ -124,19 +124,16 @@ picks how the model at ``model_path`` runs: ``onnxruntime`` (default, class ``On
 ``executorch`` (class ``ExecuTorchPolicy``).
 
 ExecuTorch support is optional. It is built only when the ``executorch_vendor`` package, which
-provides the ExecuTorch C++ libraries, is found. Until it is released, build it in a workspace of
-its own from `rosidl_buffer_backends <https://github.com/ros2/rosidl_buffer_backends>`_, so that
-the CUDA and LibTorch packages of that repository stay out of your demos workspace, and source it
-before building example_18. If example_18 was already built, ``--cmake-clean-cache`` makes CMake
-look for ExecuTorch again:
+provides the ExecuTorch C++ libraries, is found, so install it before building example_18. If apt
+does not find the package (released for Lyrical and Rolling), it has not reached the main ROS
+repository yet: use the `ROS testing repository
+<https://docs.ros.org/en/rolling/Developer-Tools/Debugging/Testing/Testing.html>`_. If example_18
+was already built, ``--cmake-clean-cache`` makes CMake look for ExecuTorch again:
 
 .. code-block:: bash
 
-   mkdir -p ~/executorch_ws/src && cd ~/executorch_ws/src
-   git clone https://github.com/ros2/rosidl_buffer_backends.git
-   cd ~/executorch_ws
-   colcon build --packages-select executorch_vendor
-   source install/setup.bash
+   sudo apt update
+   sudo apt install ros-$ROS_DISTRO-executorch-vendor
    cd ~/ros2_ws
    colcon build --symlink-install --packages-select ros2_control_demo_description ros2_control_demo_example_18 \
      --cmake-clean-cache
