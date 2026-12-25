@@ -86,7 +86,7 @@ TEST_F(TestOnnxShapeHandling, CalculateModelInputSize)
       }
       else if (dim > 0)
       {
-        model_input_size *= dim;
+        model_input_size *= static_cast<size_t>(dim);
       }
     }
     return std::make_pair(model_input_size, has_dynamic_dim);
