@@ -93,6 +93,7 @@ unreleased change in a dependency, import those from source and rebuild:
 
 ```bash
 vcs import src < src/ros2_control_demos/ros2_control_demos.${ROS_DISTRO}.repos
+rosdep install --from-paths src -y -i
 ```
 
 Not done until affected packages build and tests pass. Concurrency fixes need a test
@@ -101,10 +102,18 @@ or looser tolerances.
 
 ## Pre-commit
 
-In the same environment (`ament_*` hooks need ROS), from the repo root; fix everything:
+In the same environment, from the repo root; fix everything:
 
 ```bash
-pre-commit run -a
+# Once. Docker: the checkout belongs to another user, so git needs safe.directory.
+git config --global --add safe.directory "$PWD"
+# Local: prefix apt-get with sudo, and ask the user first.
+apt-get install -y python3-venv \
+  ros-${ROS_DISTRO}-ament-{cppcheck,cpplint,lint-cmake,copyright}
+python3 -m venv ~/pre-commit-venv && ~/pre-commit-venv/bin/pip install pre-commit
+
+# With ROS sourced:
+~/pre-commit-venv/bin/pre-commit run -a
 ```
 
 ## Documentation
