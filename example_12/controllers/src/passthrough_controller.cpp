@@ -76,7 +76,7 @@ controller_interface::CallbackReturn PassthroughController::on_configure(
 
   joints_cmd_sub_ = this->get_node()->create_subscription<DataType>(
     "~/commands", rclcpp::SystemDefaultsQoS(),
-    [this](const DataType::SharedPtr msg)
+    [this](const DataType::ConstSharedPtr msg)
     {
       // check if message is correct size, if not ignore
       if (msg->data.size() == command_interface_names_.size())
