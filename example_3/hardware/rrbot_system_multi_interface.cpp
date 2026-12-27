@@ -81,8 +81,8 @@ hardware_interface::CallbackReturn RRBotSystemMultiInterfaceHardware::on_init(
     if (joint.state_interfaces.size() != 3)
     {
       RCLCPP_FATAL(
-        get_logger(), "Joint '%s'has %zu state interfaces. 3 expected.", joint.name.c_str(),
-        joint.command_interfaces.size());
+        get_logger(), "Joint '%s' has %zu state interfaces. 3 expected.", joint.name.c_str(),
+        joint.state_interfaces.size());
       return hardware_interface::CallbackReturn::ERROR;
     }
 
