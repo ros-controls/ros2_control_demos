@@ -24,6 +24,7 @@
 #include "rclcpp/time.hpp"
 #include "rclcpp_lifecycle/node_interfaces/lifecycle_node_interface.hpp"
 #include "rclcpp_lifecycle/state.hpp"
+#include "ros2_control_demo_example_7/r6bot_controller_parameters.hpp"
 
 using config_type = controller_interface::interface_configuration_type;
 
@@ -34,11 +35,11 @@ RobotController::RobotController() : controller_interface::ControllerInterface()
 controller_interface::CallbackReturn RobotController::on_init()
 {
   // should have error handling
-  joint_names_ = auto_declare<std::vector<std::string>>("joints", joint_names_);
-  command_interface_types_ =
-    auto_declare<std::vector<std::string>>("command_interfaces", command_interface_types_);
-  state_interface_types_ =
-    auto_declare<std::vector<std::string>>("state_interfaces", state_interface_types_);
+  // declares the parameters of r6bot_controller_parameters.yaml, see generate_parameter_library
+  const auto params = r6bot_controller::ParamListener(get_node()).get_params();
+  joint_names_ = params.joints;
+  command_interface_types_ = params.command_interfaces;
+  state_interface_types_ = params.state_interfaces;
 
   point_interp_.positions.assign(joint_names_.size(), 0);
   point_interp_.velocities.assign(joint_names_.size(), 0);
