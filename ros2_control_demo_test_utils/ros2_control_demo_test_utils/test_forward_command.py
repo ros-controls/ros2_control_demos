@@ -20,6 +20,7 @@ from std_msgs.msg import Float64MultiArray
 
 TIMEOUT = 15.0
 WAIT_FOR_JOINT_STATES_TIMEOUT = 10.0
+WAIT_FOR_COMMAND_SUBSCRIBER_TIMEOUT = 15.0
 
 
 class ForwardCommand(Node):
@@ -80,16 +81,24 @@ class ForwardCommand(Node):
         # 3. Publish position command
         command = Float64MultiArray()
         command.data = [self.command_value] * len(self.joints)
-        end_time = self.get_clock().now().nanoseconds + int(TIMEOUT * 1e9)
+        subscriber_deadline = self.get_clock().now().nanoseconds + int(
+            WAIT_FOR_COMMAND_SUBSCRIBER_TIMEOUT * 1e9
+        )
         while (
             self.publisher_.get_subscription_count() == 0
-            and self.get_clock().now().nanoseconds < end_time
+            and self.get_clock().now().nanoseconds < subscriber_deadline
         ):
             rclpy.spin_once(self, timeout_sec=0.1)
+
+        if self.publisher_.get_subscription_count() == 0:
+            self.get_logger().error("Timeout waiting for command subscriber")
+            return 1
+
         self.publisher_.publish(command)
         self.get_logger().info(f"Published command: {command.data}")
 
         # 4. Wait for hardware simulation to respond
+        end_time = self.get_clock().now().nanoseconds + int(TIMEOUT * 1e9)
         while self.get_clock().now().nanoseconds < end_time and any(
             self.joint_state_msg.position[i] < self.min_movement for i in indices
         ):
