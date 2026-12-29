@@ -42,7 +42,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_testing.actions import ReadyToTest
 
 import launch_testing.markers
-from controller_manager.test_utils import (
+from controller_manager_testing.test_utils import (
     check_controllers_running,
     check_if_js_published,
     check_node_running,

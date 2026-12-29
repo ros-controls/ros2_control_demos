@@ -43,7 +43,7 @@ import launch_testing.markers
 import rclpy
 from geometry_msgs.msg import WrenchStamped
 from launch_testing_ros import WaitForTopics
-from controller_manager.test_utils import (
+from controller_manager_testing.test_utils import (
     check_controllers_running,
     check_if_js_published,
     check_node_running,
