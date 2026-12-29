@@ -230,7 +230,7 @@ CallbackReturn OnnxPolicyController::on_configure(
   // Create subscribers
   interface_data_subscriber_ = get_node()->create_subscription<control_msgs::msg::Float64Values>(
     interfaces_broadcaster_topic_, rclcpp::SystemDefaultsQoS(),
-    [this](const control_msgs::msg::Float64Values::SharedPtr msg)
+    [this](const control_msgs::msg::Float64Values::ConstSharedPtr msg)
     {
       rt_interface_data_.set(*msg);
       interface_data_received_ = true;
@@ -238,12 +238,13 @@ CallbackReturn OnnxPolicyController::on_configure(
 
   interfaces_names_subscriber_ = get_node()->create_subscription<control_msgs::msg::Keys>(
     interfaces_broadcaster_names_topic_, rclcpp::QoS(rclcpp::KeepLast(1)).transient_local(),
-    [this](const control_msgs::msg::Keys::SharedPtr msg) { rt_interface_names_.set(msg->keys); });
+    [this](const control_msgs::msg::Keys::ConstSharedPtr msg)
+    { rt_interface_names_.set(msg->keys); });
 
   velocity_command_subscriber_ =
     get_node()->create_subscription<ros2_control_demo_example_18::msg::VelocityCommandWithHead>(
       velocity_command_topic_, rclcpp::SystemDefaultsQoS(),
-      [this](const ros2_control_demo_example_18::msg::VelocityCommandWithHead::SharedPtr msg)
+      [this](const ros2_control_demo_example_18::msg::VelocityCommandWithHead::ConstSharedPtr msg)
       {
         rt_velocity_command_.set(*msg);
         velocity_command_received_ = true;
