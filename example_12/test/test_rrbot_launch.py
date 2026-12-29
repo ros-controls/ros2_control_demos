@@ -30,6 +30,7 @@
 
 import os
 import pytest
+import time
 import unittest
 import subprocess
 
@@ -41,6 +42,9 @@ from launch_testing.actions import ReadyToTest
 
 import launch_testing.markers
 import rclpy
+from controller_manager import list_controllers
+from sensor_msgs.msg import JointState
+from std_msgs.msg import Float64MultiArray
 from controller_manager.test_utils import (
     check_controllers_running,
     check_if_js_published,
@@ -89,6 +93,8 @@ class TestFixture(unittest.TestCase):
         cnames = [
             "joint1_position_controller",
             "joint2_position_controller",
+            "state_filter",
+            "setpoint_characteristic",
             "joint_state_broadcaster",
         ]
 
@@ -103,6 +109,30 @@ class TestFixture(unittest.TestCase):
 
     def test_check_if_msgs_published(self):
         check_if_js_published("/joint_states", ["joint1", "joint2"])
+
+    def test_joint_state_broadcaster_remapped_to_state_filter(self):
+        check_controllers_running(self.node, ["state_filter", "joint_state_broadcaster"])
+        controllers = list_controllers(self.node, "controller_manager", 5.0).controller
+        jsb = next(c for c in controllers if c.name == "joint_state_broadcaster")
+        # requested joint1/position and joint2/position, claimed the filtered interfaces
+        self.assertEqual(
+            sorted(jsb.required_state_interfaces),
+            ["state_filter/joint1/position", "state_filter/joint2/position"],
+        )
+
+    def test_passthrough_controllers_remapped_to_setpoint_characteristic(self):
+        cnames = [
+            "setpoint_characteristic",
+            "joint1_position_controller",
+            "joint2_position_controller",
+        ]
+        check_controllers_running(self.node, cnames)
+        controllers = list_controllers(self.node, "controller_manager", 5.0).controller
+        for joint in ["joint1", "joint2"]:
+            ctrl = next(c for c in controllers if c.name == f"{joint}_position_controller")
+            self.assertEqual(
+                ctrl.required_command_interfaces, [f"setpoint_characteristic/{joint}/position"]
+            )
 
 
 # This is our second test fixture. Each method is a test case.
@@ -139,6 +169,8 @@ class TestFixtureChained(unittest.TestCase):
         cnames = [
             "joint1_position_controller",
             "joint2_position_controller",
+            "state_filter",
+            "setpoint_characteristic",
             "joint_state_broadcaster",
             "position_controller",
             "forward_position_controller",
@@ -155,6 +187,25 @@ class TestFixtureChained(unittest.TestCase):
 
     def test_check_if_msgs_published(self):
         check_if_js_published("/joint_states", ["joint1", "joint2"])
+
+    def test_setpoint_characteristic_applied(self):
+        positions = {}
+
+        def on_joint_states(msg):
+            positions.update(zip(msg.name, msg.position))
+
+        self.node.create_subscription(JointState, "/joint_states", on_joint_states, 10)
+        pub = self.node.create_publisher(
+            Float64MultiArray, "/forward_position_controller/commands", 10
+        )
+        end_time = time.time() + 20.0
+        while time.time() < end_time and abs(positions.get("joint1", 0.0)) < 0.05:
+            # characteristic maps 0.5 -> 0.4125 and 0.1 (inside the deadband) -> 0.0
+            pub.publish(Float64MultiArray(data=[0.5, 0.1]))
+            rclpy.spin_once(self.node, timeout_sec=0.1)
+        self.assertGreater(positions.get("joint1", 0.0), 0.05, "joint1 did not move")
+        # without the characteristic, joint2 would move like joint1 towards 0.1
+        self.assertAlmostEqual(positions["joint2"], 0.0, delta=1e-3)
 
 
 @launch_testing.post_shutdown_test()

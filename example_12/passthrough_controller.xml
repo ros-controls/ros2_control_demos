@@ -6,4 +6,11 @@
       A simple demo of chainable controllers. It passes commands through without change.
     </description>
   </class>
+  <class name="setpoint_characteristic_controller/SetpointCharacteristicController"
+         type="setpoint_characteristic_controller::SetpointCharacteristicController"
+         base_class_type="controller_interface::ChainableControllerInterface">
+    <description>
+      A chainable controller that maps its references through a nonlinear (piecewise-linear) characteristic, e.g. from calibration measurements.
+    </description>
+  </class>
 </library>

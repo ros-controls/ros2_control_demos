@@ -1,0 +1,20 @@
+setpoint_characteristic_controller:
+  characteristic:
+    input: {
+      type: double_array,
+      default_value: [],
+      description: "Reference values at the breakpoints of the characteristic, strictly increasing",
+      read_only: true,
+      validation: {
+          size_gt<>: [1],
+        }
+    }
+    output: {
+      type: double_array,
+      default_value: [],
+      description: "Command values written to the hardware at the breakpoints, e.g. from calibration measurements. Same size as characteristic.input",
+      read_only: true,
+      validation: {
+          size_gt<>: [1],
+        }
+    }
