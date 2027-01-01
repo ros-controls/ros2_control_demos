@@ -14,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <memory>
@@ -22,6 +23,7 @@
 #include <vector>
 
 #include "control_msgs/msg/float64_values.hpp"
+#include "control_msgs/msg/keys.hpp"
 #include "hardware_interface/loaned_command_interface.hpp"
 #include "lifecycle_msgs/msg/state.hpp"
 #include "onnx_policy_controller/onnx_policy_controller.hpp"
@@ -43,14 +45,14 @@ const std::vector<double> HOME = {0.002, 0.053, -0.63,  1.368,  -0.784, 0.0,   0
                                   0.0,   0.0,   -0.003, -0.065, 0.635,  1.379, -0.796};
 }  // namespace
 
-// Exercises the real controller update() with the shipped ONNX policy, without simulation.
+// Exercises the real controller update() with the shipped policy, without simulation.
 class OnnxPolicyControllerUpdateTest : public ::testing::Test
 {
 protected:
   static void SetUpTestCase() { rclcpp::init(0, nullptr); }
   static void TearDownTestCase() { rclcpp::shutdown(); }
 
-  void SetUpController(const std::vector<rclcpp::Parameter> & extra_params = {})
+  return_type init_controller(const std::vector<rclcpp::Parameter> & extra_params)
   {
     controller_ = std::make_unique<onnx_policy_controller::OnnxPolicyController>();
     std::vector<rclcpp::Parameter> parameters = {
@@ -61,7 +63,14 @@ protected:
     params.controller_name = "onnx_policy_controller";
     params.node_options = controller_->define_custom_node_options();
     params.node_options.parameter_overrides(parameters);
-    ASSERT_EQ(controller_->init(params), return_type::OK);
+    const auto result = controller_->init(params);
+    executor_.add_node(controller_->get_node()->get_node_base_interface());
+    return result;
+  }
+
+  void SetUpController(const std::vector<rclcpp::Parameter> & extra_params = {})
+  {
+    ASSERT_EQ(init_controller(extra_params), return_type::OK);
 
     std::vector<LoanedCommandInterface> command_ifs;
     for (const auto & joint : JOINTS)
@@ -71,7 +80,6 @@ protected:
       command_ifs.emplace_back(command_interfaces_.back(), nullptr);
     }
     controller_->assign_interfaces(std::move(command_ifs), {});
-    executor_.add_node(controller_->get_node()->get_node_base_interface());
 
     ASSERT_EQ(
       controller_->get_node()->configure().id(),
@@ -87,6 +95,7 @@ protected:
       executor_.remove_node(controller_->get_node()->get_node_base_interface());
     }
     controller_.reset();
+    command_interfaces_.clear();
   }
 
   return_type update()
@@ -102,6 +111,22 @@ protected:
       executor_.spin_some();
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
+  }
+
+  template <typename Message>
+  void publish(const std::string & topic, const Message & message)
+  {
+    auto test_node = std::make_shared<rclcpp::Node>("test_publisher");
+    auto publisher = test_node->create_publisher<Message>(topic, rclcpp::QoS(1).transient_local());
+    // Publishing before discovery matched a volatile subscription drops the message
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (publisher->get_subscription_count() == 0 && std::chrono::steady_clock::now() < deadline)
+    {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    ASSERT_GT(publisher->get_subscription_count(), 0u) << "controller subscription never matched";
+    publisher->publish(message);
+    spin_for(std::chrono::milliseconds(100));
   }
 
   std::unique_ptr<onnx_policy_controller::OnnxPolicyController> controller_;
@@ -128,18 +153,7 @@ TEST_F(OnnxPolicyControllerUpdateTest, NoVelocityCommandHoldsDefaultPose)
     {rclcpp::Parameter("default_joint_positions", HOME),
      rclcpp::Parameter("stabilization_delay", 0)});
 
-  auto test_node = std::make_shared<rclcpp::Node>("test_publisher");
-  auto publisher = test_node->create_publisher<control_msgs::msg::Float64Values>(
-    "state_interfaces_broadcaster/values", rclcpp::SystemDefaultsQoS());
-  // The publisher is volatile: publishing before discovery matched the subscription drops the msg
-  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-  while (publisher->get_subscription_count() == 0 && std::chrono::steady_clock::now() < deadline)
-  {
-    std::this_thread::sleep_for(std::chrono::milliseconds(10));
-  }
-  ASSERT_GT(publisher->get_subscription_count(), 0u) << "controller subscription never matched";
-  publisher->publish(control_msgs::msg::Float64Values());
-  spin_for(std::chrono::milliseconds(100));
+  publish("state_interfaces_broadcaster/values", control_msgs::msg::Float64Values());
 
   // Without a velocity command the policy must not run; the controller holds the standing pose.
   ASSERT_EQ(update(), return_type::OK);
@@ -147,6 +161,70 @@ TEST_F(OnnxPolicyControllerUpdateTest, NoVelocityCommandHoldsDefaultPose)
   {
     EXPECT_DOUBLE_EQ(command_interfaces_[i]->get_optional().value(), HOME[i]) << JOINTS[i];
   }
+}
+
+TEST_F(OnnxPolicyControllerUpdateTest, EachBackendGivesTheRecordedCommands)
+{
+  // The last of 280 updates, recorded from the bundled ONNX model. The stabilization delay and the
+  // blend-in are over then, and the left knee is at its position limit.
+  const std::vector<double> recorded = {0.0324,  0.0767, -0.7853, 1.3880, -0.7738,
+                                        0.0663,  0.0094, -0.1189, 0.1435, -0.0742,
+                                        -0.1029, 0.5993, 1.4298,  -0.6503};
+  std::vector<double> limits_max(JOINTS.size(), 3.0);
+  limits_max[3] = recorded[3];
+
+  // IMU, joint positions and joint velocities of the standing robot. Only their order matters.
+  control_msgs::msg::Float64Values sensors;
+  sensors.values.resize(10 + 2 * JOINTS.size());
+  sensors.values[9] = 9.8;
+  std::copy(HOME.begin(), HOME.end(), sensors.values.begin() + 10);
+  control_msgs::msg::Keys names;
+  names.keys.resize(sensors.values.size());
+  ros2_control_demo_example_18::msg::VelocityCommandWithHead walk_forward;
+  walk_forward.base_velocity.linear.x = 0.15;
+
+  std::vector<std::pair<std::string, std::string>> backends = {{"onnxruntime", ONNX_MODEL_PATH}};
+#ifdef EXAMPLE_18_WITH_EXECUTORCH
+  backends.emplace_back("executorch", PTE_MODEL_PATH);
+#endif
+  for (const auto & [inference_backend, model_path] : backends)
+  {
+    SetUpController(
+      {rclcpp::Parameter("inference_backend", inference_backend),
+       rclcpp::Parameter("model_path", model_path),
+       rclcpp::Parameter("default_joint_positions", HOME),
+       rclcpp::Parameter("joint_position_limits_min", std::vector<double>(JOINTS.size(), -3.0)),
+       rclcpp::Parameter("joint_position_limits_max", limits_max)});
+    publish("state_interfaces_broadcaster/names", names);
+    publish("state_interfaces_broadcaster/values", sensors);
+    publish("onnx_policy_controller/cmd_velocity_with_head", walk_forward);
+    for (int step = 0; step < 280; ++step)
+    {
+      ASSERT_EQ(update(), return_type::OK);
+    }
+    for (size_t i = 0; i < JOINTS.size(); ++i)
+    {
+      EXPECT_NEAR(command_interfaces_[i]->get_optional().value(), recorded[i], 1e-3)
+        << JOINTS[i] << " with " << inference_backend;
+    }
+    TearDown();
+  }
+}
+
+// Only ONNX Runtime can load this model, so configuring would work if the parameter were ignored.
+TEST_F(OnnxPolicyControllerUpdateTest, BackendParameterSelectsTheBackend)
+{
+  ASSERT_EQ(
+    init_controller({rclcpp::Parameter("inference_backend", "executorch")}), return_type::OK);
+  EXPECT_EQ(
+    controller_->get_node()->configure().id(),
+    lifecycle_msgs::msg::State::PRIMARY_STATE_UNCONFIGURED);
+}
+
+TEST_F(OnnxPolicyControllerUpdateTest, UnknownBackendIsRejected)
+{
+  EXPECT_EQ(
+    init_controller({rclcpp::Parameter("inference_backend", "not_a_backend")}), return_type::ERROR);
 }
 
 TEST(OnnxPolicyControllerCommandMapping, VelocityCommandToPolicyInput)

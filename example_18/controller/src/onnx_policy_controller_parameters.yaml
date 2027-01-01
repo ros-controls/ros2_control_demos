@@ -9,21 +9,30 @@ onnx_policy_controller:
   }
   model_path: {
     type: string,
-    description: "Path to the ML model file (e.g., ONNX model)",
+    description: "Path to the ML model file (.onnx for onnxruntime, .pte for executorch)",
     validation: {
       not_empty<>: []
+    },
+    read_only: true
+  }
+  inference_backend: {
+    type: string,
+    default_value: "onnxruntime",
+    description: "How the model is run: onnxruntime for an ONNX model, executorch for an ExecuTorch program (needs example_18 built with executorch_vendor)",
+    validation: {
+      one_of<>: [["onnxruntime", "executorch"]]
     },
     read_only: true
   }
   model_input_size: {
     type: int,
     default_value: 0,
-    description: "Expected ONNX model input size (0 = infer from model)",
+    description: "Expected model input size (0 = infer from model)",
   }
   model_output_size: {
     type: int,
     default_value: 0,
-    description: "Expected ONNX model output size (0 = infer from model)",
+    description: "Expected model output size (0 = infer from model)",
   }
   interfaces_broadcaster_topic: {
     type: string,
@@ -111,10 +120,10 @@ onnx_policy_controller:
   stabilization_delay: {
     type: int,
     default_value: 50,
-    description: "Steps to wait before applying ONNX actions"
+    description: "Steps to wait before applying policy actions"
   }
   blend_in_steps: {
     type: int,
     default_value: 200,
-    description: "Steps to gradually blend in ONNX actions after stabilization"
+    description: "Steps to gradually blend in policy actions after stabilization"
   }

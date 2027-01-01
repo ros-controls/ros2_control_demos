@@ -89,7 +89,7 @@ The following examples are part of this demo repository:
 
 * Example 18: ["Open Duck Mini with MuJoCo simulation and ONNX policy"](example_18)
 
-   This example demonstrates ONNX policy-driven locomotion for the Open Duck Mini biped in MuJoCo simulation. It uses `mujoco_ros2_control` (with `mujoco_vendor`) and a custom hardware interface that extends the MuJoCo interface with foot contact detection for gait control.
+   This example demonstrates ONNX policy-driven locomotion for the Open Duck Mini biped in MuJoCo simulation. It uses `mujoco_ros2_control` (with `mujoco_vendor`) and a custom hardware interface that extends the MuJoCo interface with foot contact detection for gait control. The policy can also run with ExecuTorch.
 
 ## Structure
 

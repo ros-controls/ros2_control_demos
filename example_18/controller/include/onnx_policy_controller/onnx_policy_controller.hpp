@@ -17,8 +17,6 @@
 #ifndef ONNX_POLICY_CONTROLLER__ONNX_POLICY_CONTROLLER_HPP_
 #define ONNX_POLICY_CONTROLLER__ONNX_POLICY_CONTROLLER_HPP_
 
-#include <onnxruntime_cxx_api.h>
-
 #include <atomic>
 #include <memory>
 #include <string>
@@ -29,6 +27,7 @@
 #include "controller_interface/controller_interface.hpp"
 #include "onnx_policy_controller/action_processor.hpp"
 #include "onnx_policy_controller/observation_formatter.hpp"
+#include "onnx_policy_controller/policy.hpp"
 #include "rclcpp/service.hpp"
 #include "rclcpp/subscription.hpp"
 #include "rclcpp_lifecycle/state.hpp"
@@ -68,26 +67,6 @@ public:
   static std::vector<double> velocity_command_to_policy_input(
     const ros2_control_demo_example_18::msg::VelocityCommandWithHead & msg);
 
-  /**
-   * @brief Format a tensor shape for logging, printing dynamic (-1) dimensions as "dynamic".
-   */
-  static std::string format_shape_string(const std::vector<int64_t> & shape);
-
-  /**
-   * @brief Resolve dynamic (-1) dimensions of an ONNX input shape for a flat input buffer.
-   *
-   * Leading dynamic dimensions (e.g. a batch dimension) are set to 1 and the last dynamic
-   * dimension takes the remaining elements, so that the product of the returned shape equals
-   * @p input_size. An empty shape resolves to {input_size}.
-   *
-   * @param model_shape Input shape reported by the ONNX model.
-   * @param input_size Number of elements in the input buffer.
-   * @return Fully static shape whose element count equals @p input_size.
-   * @throws std::invalid_argument if @p input_size is not compatible with the static dimensions.
-   */
-  static std::vector<int64_t> resolve_input_shape(
-    const std::vector<int64_t> & model_shape, size_t input_size);
-
 private:
   bool load_model(const std::string & model_path);
   bool run_model_inference(const std::vector<float> & inputs, std::vector<double> & outputs);
@@ -98,7 +77,7 @@ private:
     std::vector<double> & joint_commands, double control_period);
   std::vector<bool> apply_position_limiting(std::vector<double> & joint_commands);
 
-  void validate_model_structure(size_t num_inputs, size_t num_outputs);
+  void validate_model_structure();
 
   std::shared_ptr<ParamListener> param_listener_;
   Params params_;
@@ -113,13 +92,7 @@ private:
   std::string left_contact_sensor_name_{"left_foot_contact"};
   std::string right_contact_sensor_name_{"right_foot_contact"};
 
-  std::unique_ptr<Ort::Session> onnx_session_;
-  std::unique_ptr<Ort::Env> onnx_env_;
-  std::unique_ptr<Ort::MemoryInfo> onnx_memory_info_;
-  std::vector<std::string> input_names_;
-  std::vector<std::string> output_names_;
-  std::vector<const char *> input_name_ptrs_;
-  std::vector<const char *> output_name_ptrs_;
+  std::unique_ptr<Policy> policy_;
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> output_shape_;
 

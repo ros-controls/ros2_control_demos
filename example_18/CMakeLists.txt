@@ -64,6 +64,15 @@ if(NOT onnxruntime_vendor_FOUND)
     "then source the workspace before building example_18.")
 endif()
 
+# ExecuTorch is optional. With executorch_vendor found, the controller can also run a policy
+# exported to an ExecuTorch program (inference_backend: executorch).
+find_package(executorch_vendor QUIET)
+if(executorch_vendor_FOUND)
+  find_package(executorch ${EXECUTORCH_VENDOR_VERSION_RANGE} CONFIG REQUIRED)
+else()
+  message(STATUS "executorch_vendor not found, building example_18 without the ExecuTorch backend")
+endif()
+
 ## COMPILE
 # Static libs linked into shared controller (require -fPIC)
 add_library(observation_formatter STATIC controller/src/observation_formatter.cpp)
@@ -94,6 +103,7 @@ generate_parameter_library(onnx_policy_controller_parameters
 # Main library (hardware + controller)
 add_library(${PROJECT_NAME}_lib SHARED
   hardware/duck_mini_mujoco_system_interface.cpp
+  controller/src/onnx_policy.cpp
   controller/src/onnx_policy_controller.cpp
 )
 set_target_properties(${PROJECT_NAME}_lib PROPERTIES OUTPUT_NAME ${PROJECT_NAME})
@@ -105,7 +115,7 @@ target_include_directories(${PROJECT_NAME}_lib PUBLIC
 )
 rosidl_get_typesupport_target(cpp_typesupport_target ${PROJECT_NAME} "rosidl_typesupport_cpp")
 
-target_link_libraries(${PROJECT_NAME}_lib
+target_link_libraries(${PROJECT_NAME}_lib PUBLIC
   ament_index_cpp::ament_index_cpp
   onnx_policy_controller_parameters
   ${control_msgs_TARGETS}
@@ -120,7 +130,7 @@ target_link_libraries(${PROJECT_NAME}_lib
   ${mujoco_ros2_control_msgs_TARGETS}
 )
 
-target_link_libraries(${PROJECT_NAME}_lib
+target_link_libraries(${PROJECT_NAME}_lib PUBLIC
   observation_formatter
   action_processor
   mujoco_ros2_control::mujoco_ros2_control
@@ -129,7 +139,18 @@ target_link_libraries(${PROJECT_NAME}_lib
   pluginlib::pluginlib
   realtime_tools::realtime_tools
 )
-target_link_libraries(${PROJECT_NAME}_lib onnxruntime::onnxruntime)
+target_link_libraries(${PROJECT_NAME}_lib PUBLIC onnxruntime::onnxruntime)
+
+if(executorch_vendor_FOUND)
+  target_sources(${PROJECT_NAME}_lib PRIVATE controller/src/executorch_policy.cpp)
+  target_compile_definitions(${PROJECT_NAME}_lib PRIVATE EXAMPLE_18_WITH_EXECUTORCH)
+  # PRIVATE keeps ExecuTorch out of the exported interface of the library.
+  target_link_libraries(${PROJECT_NAME}_lib PRIVATE
+    executorch::runtime
+    executorch::threadpool
+    executorch::backend_xnnpack
+  )
+endif()
 
 # rosidl emits MessageTraits::member_names with single-brace std::array initialization
 # (-Wmissing-braces). Headers of other message packages are included via -isystem, which hides
@@ -142,11 +163,19 @@ pluginlib_export_plugin_description_file(hardware_interface ros2_control_demo_ex
 pluginlib_export_plugin_description_file(controller_interface ros2_control_demo_example_18.xml)
 
 # INSTALL
-install(DIRECTORY controller/include/ DESTINATION include/onnx_policy_controller)
+# The ExecuTorch policy is linked privately, so its header is not part of the installed interface.
+install(DIRECTORY controller/include/ DESTINATION include/onnx_policy_controller
+  PATTERN executorch_policy.hpp EXCLUDE
+)
 install(DIRECTORY hardware/include/ DESTINATION include)
 install(DIRECTORY bringup/ DESTINATION share/ros2_control_demo_example_18)
 install(DIRECTORY description/launch DESTINATION share/ros2_control_demo_example_18/description)
 install(DIRECTORY onnx_model/ DESTINATION share/ros2_control_demo_example_18/onnx_model)
+if(executorch_vendor_FOUND)
+  install(FILES executorch_model/open_duck_mini_policy.pte
+    DESTINATION share/ros2_control_demo_example_18/executorch_model
+  )
+endif()
 install(TARGETS observation_formatter action_processor onnx_policy_controller_parameters ${PROJECT_NAME}_lib
   EXPORT export_ros2_control_demo_example_18
   RUNTIME DESTINATION bin
@@ -193,7 +222,8 @@ if(BUILD_TESTING)
     controller/test/test_onnx_policy_controller_update.cpp)
   target_link_libraries(test_onnx_policy_controller_update ${PROJECT_NAME}_lib)
   target_compile_definitions(test_onnx_policy_controller_update PRIVATE
-    ONNX_MODEL_PATH="${PROJECT_SOURCE_DIR}/onnx_model/open_duck_mini_policy.onnx")
+    ONNX_MODEL_PATH="${PROJECT_SOURCE_DIR}/onnx_model/open_duck_mini_policy.onnx"
+    PTE_MODEL_PATH="${PROJECT_SOURCE_DIR}/executorch_model/open_duck_mini_policy.pte")
 
   ament_add_gtest(test_onnx_policy_controller_mujoco controller/test/test_onnx_policy_controller_mujoco.cpp)
   target_include_directories(test_onnx_policy_controller_mujoco PRIVATE ${PROJECT_SOURCE_DIR}/controller/include)
@@ -218,6 +248,21 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_joint_position_limiting
     controller/test/test_joint_position_limiting.cpp)
+
+  if(executorch_vendor_FOUND)
+    target_compile_definitions(test_onnx_policy_controller_update PRIVATE EXAMPLE_18_WITH_EXECUTORCH)
+
+    add_ros_isolated_launch_test(test/test_example_18_mujoco_launch.py
+      TARGET test_example_18_mujoco_launch_executorch
+      ARGS "use_executorch:=true"
+    )
+
+    ament_add_gtest(test_executorch_policy controller/test/test_executorch_policy.cpp)
+    target_link_libraries(test_executorch_policy ${PROJECT_NAME}_lib executorch::runtime)
+    target_compile_definitions(test_executorch_policy PRIVATE
+      PTE_MODEL_PATH="${PROJECT_SOURCE_DIR}/executorch_model/open_duck_mini_policy.pte"
+      ONNX_MODEL_PATH="${PROJECT_SOURCE_DIR}/onnx_model/open_duck_mini_policy.onnx")
+  endif()
 endif()
 
 ## EXPORTS
