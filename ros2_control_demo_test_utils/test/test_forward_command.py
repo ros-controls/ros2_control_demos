@@ -81,7 +81,8 @@ class TestForwardCommandTiming(unittest.TestCase):
             if tick > 500:
                 raise AssertionError("Unexpected unbounded wait")
 
-            # Simulate movement 2.3 seconds after publication.
+            # Use RRBot's nominal threshold-crossing delay (23 updates at 10 Hz).
+            # It exceeds the old 1.5 s movement budget in the late-subscriber case.
             if move and published_at is not None and tick - published_at >= 23:
                 node.joint_state_msg.position = [0.2, 0.2]
 
